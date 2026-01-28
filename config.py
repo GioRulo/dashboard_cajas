@@ -1,4 +1,6 @@
 # config.py
+from dotenv import load_dotenv
+load_dotenv()
 import os
 
 AZURE_SQL_SERVER = os.getenv("AZURE_SQL_SERVER")
