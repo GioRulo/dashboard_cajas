@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard General</title>
+  <style>
+    body { background:#000; color:#D9B300; font-family:Arial; text-align:center; margin:0; }
+    h1 { margin:20px 0; }
+    .links { display:flex; flex-wrap:wrap; justify-content:center; gap:20px; }
+    .link-card {
+      background:#111; border:2px solid #D9B300;
+      padding:20px 40px; border-radius:12px;
+      font-size:1.5em; box-shadow:0 0 10px #D9B30055;
+    }
+    .link-card a { color:#D9B300; text-decoration:none; }
+    .link-card:hover { background:#222; }
+  </style>
+</head>
+<body>
+  <h1>⚡ Dashboard General ⚡</h1>
+  <div class="links">
+    {% for m in machines %}
+      <div class="link-card">
+        <a href="/mach{{ loop.index }}">Máquina {{ loop.index }} - {{ m.nombre }}</a>
+      </div>
+    {% endfor %}
+  </div>
+</body>
+</html>

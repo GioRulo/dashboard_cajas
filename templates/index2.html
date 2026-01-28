@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard de Producción</title>
+  <style>
+    body { background-color: #000; color: #D9B300; font-family: Arial; }
+    h1 { text-align: center; margin: 20px; }
+    
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      padding: 20px;
+    }
+    
+    .card {
+      background-color: #111;
+      border: 2px solid #D9B300;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0px 0px 10px #D9B30055;
+      position: relative;
+    }
+    
+    .card h2 { margin-top: 0; color: #D9B300; }
+    .label { font-weight: bold; }
+    
+    .estado {
+      position: absolute;
+      top: 0;
+      right: 0;
+      padding: 5px 10px;
+      color: #000;
+      font-weight: bold;
+      border-radius: 0 12px 0 12px;
+    }
+    .corriendo { background-color: #00FF00; }  /* verde */
+    .parada { background-color: #FF0000; }     /* rojo */
+    
+    /* Barras de progreso */
+    .progress-container {
+      background-color: #222;
+      border-radius: 8px;
+      height: 20px;
+      margin: 5px 0 10px 0;
+      overflow: hidden;
+    }
+    .progress-real {
+      background-color: #D9B300;
+      height: 100%;
+      width: 0%;
+      transition: width 1s;
+    }
+    .progress-teorico {
+      background-color: #198A00;
+      height: 100%;
+      width: 0%;
+      transition: width 1s;
+    }
+    .progress-label { font-size: 12px; }
+  </style>
+  
+  <script>
+    async function loadData() {
+      const res = await fetch("/api/data");
+      const json = await res.json();
+      const container = document.getElementById("cards");
+      container.innerHTML = "";
+
+      json.forEach(m => {
+        let estadoClass = m.estado === "Corriendo" ? "corriendo" : "parada";
+        container.innerHTML += `
+          <div class="card">
+            <div class="estado ${estadoClass}">${m.estado}</div>
+            <h2>${m.nombre}</h2>
+            <p><span class="label">Cantidad Fabricada:</span> ${m.cantidad}</p>
+            <p><span class="label">Hora Inicio:</span> ${m.horaInicio}</p>
+            <p><span class="label">Tiempo Muerto:</span> ${m.tiempoMuerto}</p>
+            <p><span class="label">Velocidad Piezas/Hora:</span> ${m.velocidadPiezasPorHora}</p>
+            
+            <div class="progress-label">Avance Corrida actual: ${m.avanceReal}%</div>
+            <div class="progress-container">
+              <div class="progress-real" style="width: ${m.avanceReal}%"></div>
+            </div>
+
+            <div class="progress-label">Avance Teórico: ${m.avanceTeorico}%</div>
+            <div class="progress-container">
+              <div class="progress-teorico" style="width: ${m.avanceTeorico}%"></div>
+            </div>
+            
+            <div class="progress-label">Avance Real Turno: ${m.avanceRealTurno}%</div>
+            <div class="progress-container">
+              <div class="progress-real" style="width: ${m.avanceRealTurno}%"></div>
+            </div>
+            
+          </div>
+        `;
+      });
+    }
+
+    setInterval(loadData, 5000);
+    window.onload = loadData;
+  </script>
+</head>
+<body>
+  <h1>📊 Dashboard de Producción</h1>
+  <div class="grid" id="cards"></div>
+</body>
+</html>

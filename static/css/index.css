@@ -1,0 +1,108 @@
+body {
+  background: #000;
+  color: #D9B300;
+  font-family: 'Arial Black', sans-serif;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+.dashboard-title h1 {
+  text-align: center;
+  font-size: 3vw;
+  margin: 1vw 0 0.5vw 0;
+  color: #D9B300;
+  text-shadow: 0 0 20px #D9B30055;
+}
+
+/* 🟨 Grid de máquinas */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 1.5vw;
+  padding: 1.5vw;
+}
+
+/* 🟡 Tarjetas */
+.card {
+  background: #111;
+  border: 3px solid #D9B300;
+  border-radius: 20px;
+  padding: 1.8vw 1.2vw; /* 🔹 más espacio arriba */
+  box-shadow: 0 0 25px #D9B30033;
+  position: relative;
+  min-height: 350px;
+  overflow: hidden;
+}
+
+.card h2 {
+  font-size: 1.8vw;
+  text-align: center;
+  color: #D9B300;
+  margin: 0.8vw 0 1vw 0;   /* 🔹 mayor separación del borde superior */
+}
+
+/* Estado */
+.estado {
+  position: absolute;
+  top: -0.5vw;         /* 🔹 la subimos un poco */
+  right: -0.5vw;
+  padding: 0.6vw 1.2vw;
+  color: #000;
+  font-weight: bold;
+  border-radius: 0 15px 0 15px;
+  font-size: 1.3vw;
+  box-shadow: 0 0 15px #000;  /* 🔹 mejor contraste */
+}
+
+.corriendo { background: #00FF00; }
+.parada { background: #FF0000; color: #fff; }
+
+/* Datos */
+.data-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.3vw;
+  margin: 0.4vw 0;
+}
+
+.data-label {
+  color: #D9B300;
+  font-weight: bold;
+}
+.data-value {
+  color: #fff;
+  font-weight: bold;
+}
+
+/* Barras de progreso */
+.progress-label {
+  font-size: 1.1vw;
+  margin-top: 0.5vw;
+}
+.progress-container {
+  background: #222;
+  border-radius: 10px;
+  height: 1vw;
+  overflow: hidden;
+  margin-bottom: 0.8vw;
+}
+.progress-real { background: #D9B300; height: 100%; width: 0%; transition: width 1s; }
+.progress-teorico { background: #198A00; height: 100%; width: 0%; transition: width 1s; }
+.progress-shift { background: #F54927; height: 100%; width: 0%; transition: width 1s; }
+
+/* Mensajes de estado */
+.sin-trabajo, .apagada {
+  text-align: center;
+  font-size: 1.8vw;
+  font-weight: bold;
+  padding: 4vw 1vw;
+  border-radius: 15px;
+}
+.sin-trabajo { color: #FF0000; }
+.apagada { background: #FF0000; color: #fff; }
+
+@media (max-width: 1200px) {
+  .card h2 { font-size: 2.5vw; }
+  .data-row { font-size: 2vw; }
+  .progress-label { font-size: 1.6vw; }
+}

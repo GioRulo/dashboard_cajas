@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ machine.nombre }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}">
+</head>
+<body>
+  <h1>{{ machine.nombre }}</h1>
+
+  <div class="card" id="card">
+    <div class="estado" id="estado"></div>
+
+    <div class="main-layout">
+      <!-- Panel Izquierdo -->
+      <div class="left-panel">
+
+        <!-- 🔸 NUEVO BLOQUE -->
+        <div class="data-block">
+          <span class="label">Hora Inicio Turno:</span>
+          <span class="value" id="horaInicio">00:00:00</span>
+        </div>
+
+        <div class="data-block">
+          <span class="label">Cantidad Fabricada:</span>
+          <span class="value" id="cantidad">0</span>
+        </div>
+
+        <div class="data-block">
+          <span class="label">Velocidad Piezas/Hora:</span>
+          <span class="value" id="velocidad">0</span>
+        </div>
+
+        <div class="data-block">
+          <span class="label">Tiempo Muerto:</span>
+          <span class="value" id="tiempoMuerto">00:00:00</span>
+        </div>
+
+      </div>
+      <!-- Panel Derecho -->
+      <div class="right-panel">
+        <div class="progress-item">
+          <div class="progress-label">Avance Corrida actual: <span id="avanceRealLabel">0</span>%</div>
+          <div class="progress-container"><div class="progress-real" id="avanceReal"></div></div>
+        </div>
+
+        <div class="progress-item">
+          <div class="progress-label">Avance Teórico: <span id="avanceTeoricoLabel">0</span>%</div>
+          <div class="progress-container"><div class="progress-teorico" id="avanceTeorico"></div></div>
+        </div>
+
+        <div class="progress-item">
+          <div class="progress-label">Avance Real Turno: <span id="avanceTurnoLabel">0</span>%</div>
+          <div class="progress-container"><div class="progress-real" id="avanceTurno"></div></div>
+        </div>
+
+        <!-- 🔵 OEE a la izquierda / KPIs a la derecha -->
+        <div class="oee-kpi-row">
+          <div class="circle-container">
+            <svg viewBox="0 0 36 36" class="circular-chart">
+              <path class="circle-bg"
+                    d="M18 2.0845
+                       a 15.9155 15.9155 0 0 1 0 31.831
+                       a 15.9155 15.9155 0 0 1 0 -31.831"/>
+              <path class="circle"
+                    stroke-dasharray="0, 100"
+                    d="M18 2.0845
+                       a 15.9155 15.9155 0 0 1 0 31.831
+                       a 15.9155 15.9155 0 0 1 0 -31.831"/>
+              <text x="18" y="20.35" class="percentage" id="oeeValue">0%</text>
+            </svg>
+            <div class="circle-label">OEE</div>
+          </div>
+
+          <div class="kpi-values">
+            <div class="kpi-block">
+              <div class="kpi-label">Disponibilidad:</div>
+              <div class="kpi-value" id="disponibilidad">0%</div>
+            </div>
+
+            <div class="kpi-block">
+              <div class="kpi-label">Rendimiento:</div>
+              <div class="kpi-value" id="rendimiento">0%</div>
+            </div>
+
+            <div class="kpi-block">
+              <div class="kpi-label">Calidad:</div>
+              <div class="kpi-value" id="calidad">0%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const machineId = {{ machine.id | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='js/maquina.js') }}"></script>
+</body>
+</html>
+
