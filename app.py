@@ -10,6 +10,40 @@ load_dotenv()
 from config import CONN_STR
 import logging
 logging.getLogger("pymodbus").setLevel(logging.CRITICAL)
+import os
+import logging
+from logging.handlers import TimedRotatingFileHandler
+
+logging.getLogger("pymodbus").setLevel(logging.CRITICAL)
+
+def setup_logging():
+    os.makedirs("logs", exist_ok=True)
+
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+
+    fmt = logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s")
+
+    fh = TimedRotatingFileHandler(
+        "logs/dashboard.log",
+        when="midnight",
+        interval=1,
+        backupCount=14,
+        encoding="utf-8"
+    )
+    fh.setLevel(logging.INFO)
+    fh.setFormatter(fmt)
+
+    ch = logging.StreamHandler()
+    ch.setLevel(logging.INFO)
+    ch.setFormatter(fmt)
+
+    root.handlers.clear()
+    root.addHandler(fh)
+    root.addHandler(ch)
+
+setup_logging()
+log = logging.getLogger("dashboard")
 
 app = Flask(__name__)
 
@@ -36,9 +70,10 @@ ultimo_turno_valido = {}  # 👈 para congelar datos últimos válidos
 
 def get_connection():
     """Devuelve una nueva conexión a la base de datos."""
-    return pyodbc.connect(CONN_STR)
+    # timeout=10 afecta operaciones; el Connection Timeout ideal va en CONN_STR
+    return pyodbc.connect(CONN_STR, timeout=10)
 
-def is_machine_online(ip, port=502, timeout=2):
+def is_machine_online(ip, port=502, timeout=0.4):
     """Verifica si la máquina responde al puerto Modbus antes de leer datos"""
     try:
         with socket.create_connection((ip, port), timeout=timeout):
@@ -71,10 +106,7 @@ def get_machines_from_db():
 
 
 # 🔹 Leer tag 40001
-def read_speed(ip, timeout=2):
-    from pymodbus.client import ModbusTcpClient
-    import socket
-
+def read_speed(ip, timeout=0.8):
     try:
         client = ModbusTcpClient(ip, port=502, timeout=timeout)
         if not client.connect():
@@ -391,18 +423,14 @@ def prepare_machine_data(m, now=None):
 
     machine_id = m["id"]
 
-    # 🚨 Verificar si la máquina está online
-    if not is_machine_online(m["ip"]):
-        return {
-            "id": machine_id,
-            "nombre": m["nombre"],
-            "apagada": True
-        }
+    # 🔥 Prueba de vida por lectura real
+    current_piezas = read_speed(m["ip"], timeout=0.8)
+    if current_piezas is None:
+        return {"id": machine_id, "nombre": m["nombre"], "apagada": True}
 
-    # 📦 Datos de turno actual (1 sola vez)
+    # 📦 Datos de turno actual
     turno = get_turno_data(m["ip"])
 
-    # Validar turno activo (cache 2 minutos por id)
     if turno is None:
         if machine_id in ultimo_turno_valido and (now - ultimo_turno_valido[machine_id][1]).total_seconds() < 120:
             turno = ultimo_turno_valido[machine_id][0]
@@ -415,15 +443,13 @@ def prepare_machine_data(m, now=None):
     else:
         ultimo_turno_valido[machine_id] = (turno, now)
 
-    # 📊 Buffer de velocidad (por id, no por nombre)
+    # 📊 Buffer de velocidad
     if machine_id not in buffer_maquinas:
         buffer_maquinas[machine_id] = []
 
-    current_piezas = read_speed(m["ip"])
-    if current_piezas is not None:
-        buffer_maquinas[machine_id].append({"timestamp": now, "piezas": current_piezas})
-        if len(buffer_maquinas[machine_id]) > 50:
-            buffer_maquinas[machine_id].pop(0)
+    buffer_maquinas[machine_id].append({"timestamp": now, "piezas": current_piezas})
+    if len(buffer_maquinas[machine_id]) > 50:
+        buffer_maquinas[machine_id].pop(0)
 
     # ⚙️ Calcular velocidad
     buf = buffer_maquinas[machine_id]
@@ -441,23 +467,18 @@ def prepare_machine_data(m, now=None):
         if diffs:
             velocidad_piezas_hora = round(sum(diffs) / len(diffs), 0)
 
-        # si hay incremento reciente => corriendo
         if (buf[-1]["timestamp"] - buf[-2]["timestamp"]).total_seconds() <= 20 and buf[-1]["piezas"] > buf[-2]["piezas"]:
             estado = "Corriendo"
         else:
-            # solo consultar paro si NO está corriendo (evita query en el caso feliz)
             estado = get_paro_activo(m["ip"])
             velocidad_piezas_hora = 0
 
-    # 🧩 Avances (evitamos doble get_turno_data pasando turno)
     avance_real = get_avance_real(m["ip"])
     avance_teorico = get_avance_teorico(m["ip"], turno_data=turno)
     avance_real_turno = get_avance_real_turno(m["ip"], turno_data=turno)
 
-    # 🧠 pzas por golpe
     pzas_golpe = get_pzas_por_golpe(m["ip"])
 
-    # 📈 OEE
     oee = calcular_oee(
         turno,
         m.get("velocidadMax", 0),
@@ -465,7 +486,6 @@ def prepare_machine_data(m, now=None):
         tiempo_autorizado_cambio=16
     )
 
-    # 🚀 Resultado final (mismas keys que tu front espera)
     return {
         "id": machine_id,
         "nombre": m["nombre"],
@@ -485,6 +505,7 @@ def prepare_machine_data(m, now=None):
         "pzaGolpe": pzas_golpe,
         "apagada": False
     }
+
 
 def build_mini_from_machine_data(d):
     # d es el dict final de prepare_machine_data
@@ -528,60 +549,72 @@ def update_all_data_loop():
         start = time.time()
         errs = []
 
-        # refrescar lista máquinas cada N segundos (no en cada ciclo)
-        if (time.time() - last_machine_refresh) > MACHINE_LIST_REFRESH_SEC or not machines:
-            try:
-                machines = get_machines_from_db()
-                last_machine_refresh = time.time()
-            except Exception as e:
-                errs.append(f"get_machines_from_db: {e}")
-                machines = []
+        try:
+            # refrescar lista máquinas cada N segundos (no en cada ciclo)
+            if (time.time() - last_machine_refresh) > MACHINE_LIST_REFRESH_SEC or not machines:
+                try:
+                    machines = get_machines_from_db()
+                    last_machine_refresh = time.time()
+                except Exception as e:
+                    errs.append(f"get_machines_from_db: {e}")
+                    machines = []
 
-        # calcula datos por máquina en paralelo, PERO conservando orden
-        results_by_id = {}
+            results_by_id = {}
 
-        if machines:
-            now = datetime.now()
-            with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
-                futs = {ex.submit(prepare_machine_data, m, now): m for m in machines}
-                for fut in as_completed(futs):
-                    m = futs[fut]
-                    try:
-                        results_by_id[m["id"]] = fut.result()
-                    except Exception as e:
-                        errs.append(f"machine {m.get('ip')} {m.get('nombre')}: {e}")
-                        results_by_id[m["id"]] = {
-                            "id": m["id"],
-                            "nombre": m["nombre"],
-                            "apagada": True
-                        }
+            if machines:
+                now = datetime.now()
+                with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
+                    futs = {ex.submit(prepare_machine_data, m, now): m for m in machines}
+                    for fut in as_completed(futs):
+                        m = futs[fut]
+                        try:
+                            results_by_id[m["id"]] = fut.result()
+                        except Exception as e:
+                            errs.append(f"machine {m.get('ip')} {m.get('nombre')}: {e}")
+                            results_by_id[m["id"]] = {
+                                "id": m["id"],
+                                "nombre": m["nombre"],
+                                "apagada": True
+                            }
 
-        # 👇 reconstruimos la lista FINAL respetando el orden original
-        results = [
-            results_by_id.get(
-                m["id"],
-                {"id": m["id"], "nombre": m["nombre"], "apagada": True}
-            )
-            for m in machines
-        ]
+            results = [
+                results_by_id.get(
+                    m["id"],
+                    {"id": m["id"], "nombre": m["nombre"], "apagada": True}
+                )
+                for m in machines
+            ]
 
+            mini = {"maquinas": [build_mini_from_machine_data(d) for d in results]}
 
-        # construir mini usando lo ya calculado (cero SQL extra)
-        mini = {"maquinas": [build_mini_from_machine_data(d) for d in results]}
+        except Exception as e:
+            log.exception("Worker crash (ciclo)")
+            errs.append(f"worker crash: {e}")
+            results = []
+            mini = {"maquinas": []}
+
+        latency_ms = round((time.time() - start) * 1000, 2)
 
         with CACHE_LOCK:
             DATA_CACHE["machines"] = results
             DATA_CACHE["mini"] = mini
             DATA_CACHE["last_update"] = datetime.now().isoformat()
-            DATA_CACHE["errors"] = errs
+            DATA_CACHE["last_update_ts"] = time.time()
+            DATA_CACHE["last_latency_ms"] = latency_ms
+            DATA_CACHE["errors"] = errs[-10:]  # 🔥 últimos 10
 
-        # dormir lo necesario para mantener el intervalo
+        log.info(f"Ciclo | machines={len(machines)} | latency_ms={latency_ms} | errs={len(errs)}")
+        for e in errs[-3:]:
+            log.warning(f"Worker err: {e}")
+
         elapsed = time.time() - start
         sleep_for = max(0.1, UPDATE_INTERVAL_SEC - elapsed)
         time.sleep(sleep_for)
 
 
+
 def start_background_updater():
+    log.info("Iniciando worker de actualización en background...")
     t = threading.Thread(target=update_all_data_loop, daemon=True)
     t.start()
 
@@ -639,6 +672,43 @@ def api_mini_dashboard():
             "errors": DATA_CACHE["errors"],
             **DATA_CACHE["mini"]
         })
+    
+@app.route("/api/status")
+def api_status():
+    with CACHE_LOCK:
+        last_ts = DATA_CACHE.get("last_update_ts")
+        age_s = None if not last_ts else round(time.time() - last_ts, 2)
+
+        machines_count = len(DATA_CACHE.get("machines") or [])
+        last_latency_ms = DATA_CACHE.get("last_latency_ms")
+        errors_last10 = (DATA_CACHE.get("errors") or [])[-10:]
+
+    # Semáforo (ajústalo según tu intervalo)
+    # Si tu UPDATE_INTERVAL_SEC es 2.5, entonces:
+    # verde <= 3s, amarillo <= 10s, rojo > 10s
+    if last_ts is None:
+        semaforo = "ROJO"
+        reason = "SIN_UPDATE"
+    elif age_s <= 3:
+        semaforo = "VERDE"
+        reason = "OK"
+    elif age_s <= 10:
+        semaforo = "AMARILLO"
+        reason = "CACHE_ATRASADO"
+    else:
+        semaforo = "ROJO"
+        reason = "WORKER_ATORADO_O_DEPENDENCIA_CAIDA"
+
+    return jsonify({
+        "semaforo": semaforo,
+        "reason": reason,
+        "cache_age_seconds": age_s,
+        "machines_count": machines_count,
+        "worker_errors_last10": errors_last10,
+        "last_update_latency_ms": last_latency_ms,
+        "last_update_iso": DATA_CACHE.get("last_update")
+    })
+
 
 
 

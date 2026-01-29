@@ -6,11 +6,14 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}">
 </head>
 <body>
+  <div class="title-row">
   <h1>{{ machine.nombre }}</h1>
+  <span class="sys-dot" id="sysDot" title="STATUS: ..."></span>
+  </div>
+
 
   <div class="card" id="card">
     <div class="estado" id="estado"></div>
-
     <div class="main-layout">
       <!-- Panel Izquierdo -->
       <div class="left-panel">

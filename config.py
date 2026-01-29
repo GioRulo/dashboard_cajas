@@ -16,5 +16,5 @@ CONN_STR = (
     f"PWD={AZURE_SQL_PASS};"
     "Encrypt=yes;"
     "TrustServerCertificate=no;"
-    "Connection Timeout=30;"
+    "Connection Timeout=10;"
 )

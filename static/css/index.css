@@ -6,13 +6,40 @@ body {
   overflow-x: hidden;
 }
 
-.dashboard-title h1 {
+/* 🔥 HEADER CENTRADO + DOT AL LADO DEL TÍTULO */
+.dashboard-header{
+  display: flex;
+  align-items: center;
+  justify-content: center;  /* centra el conjunto */
+  gap: 12px;                /* separación entre título y dot */
+  padding: 10px 20px;
+}
+
+.dashboard-header h1{
   text-align: center;
   font-size: 3vw;
   margin: 1vw 0 0.5vw 0;
   color: #D9B300;
   text-shadow: 0 0 20px #D9B30055;
 }
+
+/* Dot del sistema */
+.sys-status{
+  display: flex;
+  align-items: center;
+}
+
+.sys-dot{
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(0,0,0,0.35);
+}
+
+.sys-dot.verde{ background:#4bf053; }
+.sys-dot.amarillo{ background:#f9a825; }
+.sys-dot.rojo{ background:#c62828; }
+.sys-dot.gris{ background:#607d8b; }
 
 /* 🟨 Grid de máquinas */
 .grid {
@@ -27,7 +54,7 @@ body {
   background: #111;
   border: 3px solid #D9B300;
   border-radius: 20px;
-  padding: 1.8vw 1.2vw; /* 🔹 más espacio arriba */
+  padding: 1.8vw 1.2vw;
   box-shadow: 0 0 25px #D9B30033;
   position: relative;
   min-height: 350px;
@@ -38,20 +65,20 @@ body {
   font-size: 1.8vw;
   text-align: center;
   color: #D9B300;
-  margin: 0.8vw 0 1vw 0;   /* 🔹 mayor separación del borde superior */
+  margin: 0.8vw 0 1vw 0;
 }
 
 /* Estado */
 .estado {
   position: absolute;
-  top: -0.5vw;         /* 🔹 la subimos un poco */
+  top: -0.5vw;
   right: -0.5vw;
   padding: 0.6vw 1.2vw;
   color: #000;
   font-weight: bold;
   border-radius: 0 15px 0 15px;
   font-size: 1.3vw;
-  box-shadow: 0 0 15px #000;  /* 🔹 mejor contraste */
+  box-shadow: 0 0 15px #000;
 }
 
 .corriendo { background: #00FF00; }
@@ -102,6 +129,7 @@ body {
 .apagada { background: #FF0000; color: #fff; }
 
 @media (max-width: 1200px) {
+  .dashboard-header h1 { font-size: 4vw; }
   .card h2 { font-size: 2.5vw; }
   .data-row { font-size: 2vw; }
   .progress-label { font-size: 1.6vw; }

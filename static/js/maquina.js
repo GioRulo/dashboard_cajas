@@ -1,3 +1,26 @@
+async function loadStatus() {
+  try {
+    const res = await fetch("/api/status", { cache: "no-store" });
+    const s = await res.json();
+
+    const dot = document.getElementById("sysDot");
+    if (!dot) return;
+
+    dot.className = "sys-dot " + (s.semaforo || "").toLowerCase();
+
+    const age = (s.cache_age_seconds ?? "--");
+    const lat = (s.last_update_latency_ms ?? "--");
+    const n = (s.machines_count ?? "--");
+    dot.title = `${s.semaforo} · cache ${age}s · latency ${lat}ms · máquinas ${n} · ${s.reason || ""}`;
+  } catch (e) {
+    const dot = document.getElementById("sysDot");
+    if (dot) {
+      dot.className = "sys-dot gris";
+      dot.title = "GRIS · no se pudo leer /api/status";
+    }
+  }
+}
+
 async function loadMachineData() {
   try {
     const res = await fetch(`/api/machine/${machineId}`);
@@ -45,7 +68,7 @@ async function loadMachineData() {
   }
 }
 
-// Actualiza cada 3 segundos
 loadMachineData();
+loadStatus();
 setInterval(loadMachineData, 3000);
-
+setInterval(loadStatus, 2000);

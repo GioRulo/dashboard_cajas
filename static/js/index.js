@@ -1,3 +1,30 @@
+let STATUS = null;
+
+async function loadStatus() {
+  try {
+    const res = await fetch("/api/status", { cache: "no-store" });
+    const s = await res.json();
+
+    const dot = document.getElementById("sysDot");
+    if (!dot) return;
+
+    const cls = (s.semaforo || "GRIS").toLowerCase();
+    dot.className = "sys-dot " + cls;
+
+    // Solo tooltip, nada de texto
+    dot.title = `${s.semaforo} · cache ${s.cache_age_seconds}s · ${s.last_update_latency_ms}ms · ${s.reason || ""}`;
+  } catch {
+    const dot = document.getElementById("sysDot");
+    if (dot) {
+      dot.className = "sys-dot gris";
+      dot.title = "STATUS OFFLINE";
+    }
+  }
+}
+
+
+
+
 async function loadData() {
   try {
     const res = await fetch("/api/data");
@@ -67,5 +94,11 @@ async function loadData() {
   }
 }
 
-loadData();
-setInterval(loadData, 5000);
+async function tick() {
+  await loadStatus(); // primero status
+  await loadData();   // luego data
+}
+
+tick();
+setInterval(loadStatus, 2000); // refresca semáforo
+setInterval(loadData, 5000);   // refresca máquinas

@@ -232,3 +232,26 @@ h1, #machine-name {
     font-size: 8vw;
   }
 }
+
+#card { position: relative; }
+
+.title-row{
+  display: flex;
+  align-items: center;
+  justify-content: center; /* para que quede centrado con el título */
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.sys-dot{
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  opacity: 0.95;
+  box-shadow: 0 0 0 2px rgba(0,0,0,0.35);
+}
+
+.sys-dot.verde{ background: #4bf053; }
+.sys-dot.amarillo{ background: #f9a825; }
+.sys-dot.rojo{ background: #c62828; }
+.sys-dot.gris{ background: #607d8b; }
