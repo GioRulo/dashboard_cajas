@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login · InfoBox Admin</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/infobox_admin.css') }}">
+</head>
+<body>
+
+  <header class="top">
+    <div class="title">InfoBox · Admin</div>
+    <div class="hint">Acceso restringido</div>
+  </header>
+
+  <main class="wrap" style="max-width:520px;">
+
+    <form method="POST" action="/infobox/admin/login" class="card">
+
+      <div style="margin-bottom:14px;">
+        <label style="display:block;color:#D9B300;margin-bottom:6px;">
+          Usuario
+        </label>
+        <input
+          type="text"
+          name="user"
+          required
+          autocomplete="username"
+          style="width:100%;padding:12px;font-size:18px;"
+        />
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label style="display:block;color:#D9B300;margin-bottom:6px;">
+          Clave
+        </label>
+        <input
+          type="password"
+          name="pass"
+          required
+          autocomplete="current-password"
+          style="width:100%;padding:12px;font-size:18px;"
+        />
+      </div>
+
+      {% if error %}
+        <div style="color:#ff3b3b;font-weight:900;margin-bottom:12px;">
+          {{ error }}
+        </div>
+      {% endif %}
+
+      <button type="submit" class="primary" style="width:100%;font-size:20px;">
+        Entrar
+      </button>
+
+    </form>
+
+  </main>
+
+</body>
+</html>

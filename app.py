@@ -9,10 +9,14 @@ from dotenv import load_dotenv
 load_dotenv()
 from config import CONN_STR
 import logging
+import shutil
+import json
 logging.getLogger("pymodbus").setLevel(logging.CRITICAL)
 import os
 import logging
+import csv
 from logging.handlers import TimedRotatingFileHandler
+from flask import send_from_directory, abort, request, session, redirect, url_for
 
 logging.getLogger("pymodbus").setLevel(logging.CRITICAL)
 
@@ -44,8 +48,22 @@ def setup_logging():
 
 setup_logging()
 log = logging.getLogger("dashboard")
-
 app = Flask(__name__)
+
+app.secret_key = "infobox-secret-ipsl-2026"
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+UPLOADS_DIR = os.path.join(BASE_DIR, "uploads")
+MACHINES_MEDIA_DIR = os.path.join(UPLOADS_DIR, "machines")
+
+DATA_DIR = os.path.join(BASE_DIR, "data")
+TICKER_CSV = os.path.join(DATA_DIR, "ticker.csv")
+
+os.makedirs(MACHINES_MEDIA_DIR, exist_ok=True)
+os.makedirs(DATA_DIR, exist_ok=True)
+
+ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".mp4"}
 
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -619,16 +637,134 @@ def start_background_updater():
     t.start()
 
 
+def ensure_machine_media_folder(machine_id: int):
+    path = os.path.join(MACHINES_MEDIA_DIR, str(machine_id))
+    os.makedirs(path, exist_ok=True)
+    return path
+
+def _admin_key_ok(req) -> bool:
+    expected = os.getenv("INFOBOX_ADMIN_KEY", "").strip()
+    if not expected:
+        return False
+    k = (req.args.get("key") or req.headers.get("X-InfoBox-Key") or "").strip()
+    return k == expected
+
+def _ensure_ticker_file():
+    os.makedirs(os.path.dirname(TICKER_CSV), exist_ok=True)
+    if not os.path.exists(TICKER_CSV):
+        with open(TICKER_CSV, "w", newline="", encoding="utf-8") as f:
+            f.write("mensaje,duracion,activo,importancia\n")
+
+def _read_ticker_all():
+    _ensure_ticker_file()
+    items = []
+
+    with open(TICKER_CSV, "r", newline="", encoding="utf-8-sig") as f:
+        sample = f.read(4096)
+        f.seek(0)
+
+        # detectar delimitador
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=",;")
+        except Exception:
+            class SimpleDialect(csv.excel):
+                delimiter = ","
+            dialect = SimpleDialect()
+
+        reader = csv.DictReader(f, dialect=dialect)
+
+        for row in reader:
+            msg = (row.get("mensaje") or "").strip()
+
+            # activo
+            activo_raw = str(row.get("activo", "1")).strip().lower()
+            activo = 1 if activo_raw in ("1","true","si","yes","y") else 0
+
+            # duración
+            try:
+                dur = int(str(row.get("duracion", "6")).strip())
+            except Exception:
+                dur = 6
+            dur = max(2, dur)
+
+            # importancia
+            imp = (row.get("importancia") or "baja").strip().lower()
+            if imp not in ("baja","media","alta"):
+                imp = "baja"
+
+            # si no hay mensaje, ignorar
+            if not msg:
+                continue
+
+            items.append({
+                "mensaje": msg,
+                "duracion": dur,
+                "activo": activo,
+                "importancia": imp
+            })
+
+    return items
+
+def _write_ticker_all(items):
+    _ensure_ticker_file()
+
+    # backup con timestamp
+    try:
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        bak = TICKER_CSV + f".bak_{ts}"
+        shutil.copy2(TICKER_CSV, bak)
+    except Exception:
+        pass
+
+    # escribir a temp y luego swap (más seguro)
+    tmp = TICKER_CSV + ".tmp"
+    with open(tmp, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["mensaje","duracion","activo","importancia"])
+        for it in items:
+            msg = str(it.get("mensaje","")).strip()
+            if not msg:
+                continue
+
+            try:
+                dur = int(it.get("duracion", 6))
+            except Exception:
+                dur = 6
+            dur = max(2, dur)
+
+            activo = it.get("activo", 1)
+            activo = 1 if str(activo).strip().lower() in ("1","true","si","yes","y") else 0
+
+            imp = str(it.get("importancia","baja")).strip().lower()
+            if imp not in ("baja","media","alta"):
+                imp = "baja"
+
+            w.writerow([msg, dur, activo, imp])
+
+    os.replace(tmp, TICKER_CSV)
+
+
+def _admin_logged_in():
+    return session.get("infobox_admin") is True
+
+def _require_admin():
+    if not _admin_logged_in():
+        return redirect(url_for("infobox_admin_login"))
+    return None
+
+
 # Página principal: todas las máquinas en tarjetas
 @app.route("/")
 def index():
     return render_template("index.html")
+
 
 # Página de inicio tipo dashboard (lista de enlaces a cada máquina)
 @app.route("/maquinas")
 def lista_maquinas():
     machines = get_machines_from_db()
     return render_template("dashboard.html", machines=machines)
+
 
 # Página individual de una máquina
 @app.route("/mach<int:machine_id>")
@@ -642,15 +778,14 @@ def maquina(machine_id):
     return render_template("maquina.html", machine=machine)
 
 
-# API general: devuelve todas las máquinas
+# API general: devuelve todas las máquinas (desde cache)
 @app.route("/api/data")
 def api_data():
     with CACHE_LOCK:
         return jsonify(DATA_CACHE["machines"])
 
 
-
-# API individual: devuelve solo una máquina
+# API individual: devuelve solo una máquina (desde cache)
 @app.route("/api/machine/<int:machine_id>")
 def api_machine(machine_id):
     with CACHE_LOCK:
@@ -662,8 +797,6 @@ def api_machine(machine_id):
     return jsonify(machine)
 
 
-
-
 @app.route("/api/mini_dashboard")
 def api_mini_dashboard():
     with CACHE_LOCK:
@@ -672,7 +805,8 @@ def api_mini_dashboard():
             "errors": DATA_CACHE["errors"],
             **DATA_CACHE["mini"]
         })
-    
+
+
 @app.route("/api/status")
 def api_status():
     with CACHE_LOCK:
@@ -683,9 +817,6 @@ def api_status():
         last_latency_ms = DATA_CACHE.get("last_latency_ms")
         errors_last10 = (DATA_CACHE.get("errors") or [])[-10:]
 
-    # Semáforo (ajústalo según tu intervalo)
-    # Si tu UPDATE_INTERVAL_SEC es 2.5, entonces:
-    # verde <= 3s, amarillo <= 10s, rojo > 10s
     if last_ts is None:
         semaforo = "ROJO"
         reason = "SIN_UPDATE"
@@ -709,6 +840,161 @@ def api_status():
         "last_update_iso": DATA_CACHE.get("last_update")
     })
 
+
+# Lista de máquinas para InfoBox (y crea carpetas)
+@app.route("/api/machines")
+def api_machines():
+    machines = get_machines_from_db()
+    for m in machines:
+        ensure_machine_media_folder(m["id"])
+    return jsonify({"machines": machines})
+
+
+# Servir media local
+@app.get("/media/machines/<int:machine_id>/<path:filename>")
+def serve_machine_media(machine_id: int, filename: str):
+    folder = ensure_machine_media_folder(machine_id)
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ALLOWED_EXT:
+        abort(404)
+    return send_from_directory(folder, filename)
+
+
+# API: listar media por máquina
+@app.get("/api/infobox/machine/<int:machine_id>/media")
+def infobox_machine_media(machine_id: int):
+    folder = ensure_machine_media_folder(machine_id)
+
+    files = []
+    for name in sorted(os.listdir(folder)):
+        ext = os.path.splitext(name)[1].lower()
+        if ext in ALLOWED_EXT:
+            files.append({
+                "name": name,
+                "url": f"/media/machines/{machine_id}/{name}",
+                "type": "video" if ext == ".mp4" else "image"
+            })
+    return jsonify({"machine_id": machine_id, "files": files})
+
+
+# API ticker público (solo activos)
+@app.get("/api/infobox/ticker")
+def infobox_ticker():
+    if not os.path.exists(TICKER_CSV):
+        os.makedirs(os.path.dirname(TICKER_CSV), exist_ok=True)
+        with open(TICKER_CSV, "w", newline="", encoding="utf-8") as f:
+            f.write("mensaje,duracion,activo,importancia\n")
+
+    items = []
+    with open(TICKER_CSV, "r", newline="", encoding="utf-8-sig") as f:
+        sample = f.read(4096)
+        f.seek(0)
+
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=",;")
+        except Exception:
+            class SimpleDialect(csv.excel):
+                delimiter = ","
+            dialect = SimpleDialect()
+
+        reader = csv.DictReader(f, dialect=dialect)
+
+        for row in reader:
+            activo_raw = str(row.get("activo", "1")).strip().lower()
+            activo = activo_raw in ("1", "true", "si", "yes", "y")
+            if not activo:
+                continue
+
+            msg = (row.get("mensaje") or "").strip()
+            if not msg:
+                continue
+
+            try:
+                dur = int(str(row.get("duracion", "")).strip())
+            except Exception:
+                dur = 6
+
+            imp = (row.get("importancia") or "baja").strip().lower()
+            if imp not in ("baja", "media", "alta"):
+                imp = "baja"
+
+            items.append({
+                "mensaje": msg,
+                "duracion": max(2, dur),
+                "importancia": imp
+            })
+
+    return jsonify({"items": items})
+
+
+# Página InfoBox
+@app.route("/infobox")
+def infobox():
+    return render_template("infobox.html")
+
+
+# =========================
+#   ADMIN: LOGIN ESTÁTICO
+# =========================
+
+@app.get("/infobox/admin/login")
+def infobox_admin_login():
+    return render_template("infobox_admin_login.html")
+
+
+@app.post("/infobox/admin/login")
+def infobox_admin_login_post():
+    u = (request.form.get("user") or "").strip()
+    p = (request.form.get("pass") or "").strip()
+
+    good_u = os.getenv("INFOBOX_ADMIN_USER", "admin")
+    good_p = os.getenv("INFOBOX_ADMIN_PASS", "IPSL-2026")
+
+    if u == good_u and p == good_p:
+        session["infobox_admin"] = True
+        return redirect(url_for("infobox_admin_page"))
+
+    return render_template("infobox_admin_login.html", error="Usuario o clave incorrectos")
+
+
+@app.get("/infobox/admin/logout")
+def infobox_admin_logout():
+    session.pop("infobox_admin", None)
+    return redirect(url_for("infobox_admin_login"))
+
+
+@app.get("/infobox/admin")
+def infobox_admin_page():
+    r = _require_admin()
+    if r:
+        return r
+    return render_template("infobox_admin.html")
+
+
+# =========================
+#   ADMIN API (SESION)
+# =========================
+
+@app.get("/api/infobox/admin/ticker")
+def infobox_admin_get_ticker():
+    if not _admin_logged_in():
+        return jsonify({"error": "No autorizado"}), 401
+    return jsonify({"items": _read_ticker_all()})
+
+
+@app.post("/api/infobox/admin/ticker")
+def infobox_admin_save_ticker():
+    if not _admin_logged_in():
+        return jsonify({"error": "No autorizado"}), 401
+
+    data = request.get_json(silent=True) or {}
+    items = data.get("items") or []
+
+    if not isinstance(items, list):
+        return jsonify({"error": "Formato inválido (items debe ser lista)"}), 400
+
+    _write_ticker_all(items)
+    return jsonify({"ok": True, "items": _read_ticker_all()})
 
 
 

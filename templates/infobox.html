@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>InfoBox TV</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/infobox.css') }}">
+</head>
+<body>
+
+  <div class="tv">
+
+    <!-- HEADER: título máquina -->
+    <header class="tv-header">
+    <div class="title-row">
+        <div class="machine-title" id="machineTitle">Cargando máquina…</div>
+        <div class="status-pill" id="machineStatus">—</div>
+    </div>
+
+    <div class="machine-sub" id="machineSub">Actualización: —</div>
+    </header>
+
+    <!-- MAIN: media + donuts -->
+    <section class="tv-main">
+
+      <!-- Media (rota imágenes/videos) -->
+      <div class="media-wrap">
+        <div class="media" id="media"></div>
+        <div class="media-hint" id="mediaHint"></div>
+      </div>
+
+      <!-- Panel KPIs (donuts) -->
+      <aside class="kpi-panel">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+        
+            <div class="donut" id="d_oee"></div>
+          </div>
+
+          <div class="kpi-card">
+            
+            <div class="donut" id="d_disp"></div>
+          </div>
+
+          <div class="kpi-card">
+            
+            <div class="donut" id="d_rend"></div>
+          </div>
+
+          <div class="kpi-card">
+           
+            <div class="donut" id="d_cal"></div>
+          </div>
+        </div>
+
+        <!-- Extras útiles (opcionales, pero se ven pro) -->
+        <!--<div class="kpi-meta" id="kpiMeta">
+          <div><span class="lbl">Cantidad:</span> <span class="val" id="mCantidad">—</span></div>
+          <div><span class="lbl">Velocidad:</span> <span class="val" id="mVel">—</span></div>
+          <div><span class="lbl">Tiempo Muerto:</span> <span class="val" id="mTM">—</span></div>
+        </div>-->
+      </aside>
+
+    </section>
+
+    <!-- TICKER inferior -->
+    <footer class="ticker" id="ticker">
+      <div class="ticker-badge">INFO</div>
+      <div class="ticker-text" id="tickerText">Cargando ticker…</div>
+    </footer>
+
+  </div>
+
+  <script>
+    // Defaults (luego lo hacemos configurable si quieres)
+    window.INFOBOX_CONFIG = {
+      machineRotateSeconds: 25,   // X
+      mediaRotateSeconds: 10,     // Y
+      machinesRefreshSeconds: 60, // refresca lista + crea carpetas
+      tickerRefreshSeconds: 30,   // re-lee CSV cada 30s
+      tickerDefaultSeconds: 6     // Z fallback
+    };
+  </script>
+
+  <script src="{{ url_for('static', filename='js/infobox.js') }}"></script>
+</body>
+</html>
