@@ -1,24 +1,30 @@
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, send_from_directory, abort, request, session, redirect, url_for
 from pymodbus.client import ModbusTcpClient
-from pymodbus.exceptions import ConnectionException
 import socket
 import pyodbc
 import time
-from datetime import datetime
+from datetime import datetime, date, timedelta
 from dotenv import load_dotenv
 load_dotenv()
+
 from config import CONN_STR
-import logging
-import shutil
-import json
-logging.getLogger("pymodbus").setLevel(logging.CRITICAL)
+
 import os
-import logging
 import csv
+import json
+import shutil
+import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from logging.handlers import TimedRotatingFileHandler
-from flask import send_from_directory, abort, request, session, redirect, url_for
 
 logging.getLogger("pymodbus").setLevel(logging.CRITICAL)
+
+
+
+# =========================
+# LOGGING
+# =========================
 
 def setup_logging():
     os.makedirs("logs", exist_ok=True)
@@ -46,11 +52,17 @@ def setup_logging():
     root.addHandler(fh)
     root.addHandler(ch)
 
+
 setup_logging()
 log = logging.getLogger("dashboard")
-app = Flask(__name__)
 
+app = Flask(__name__)
 app.secret_key = "infobox-secret-ipsl-2026"
+
+
+# =========================
+# PATHS / DIRS
+# =========================
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -65,41 +77,47 @@ os.makedirs(DATA_DIR, exist_ok=True)
 
 ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".mp4"}
 
-import threading
-from concurrent.futures import ThreadPoolExecutor, as_completed
+
+# =========================
+# CACHE
+# =========================
 
 CACHE_LOCK = threading.Lock()
 
 DATA_CACHE = {
-    "machines": [],          # lista final para /api/data
-    "mini": {"maquinas": []},# para /api/mini_dashboard
+    "machines": [],
+    "mini": {"maquinas": []},
     "last_update": None,
+    "last_update_ts": None,
+    "last_latency_ms": None,
+    "last_sql_ms": None,
     "errors": []
 }
 
-UPDATE_INTERVAL_SEC = 2.5     # ajusta: 2s, 5s, 10s
-MACHINE_LIST_REFRESH_SEC = 60  # refresca lista máquinas cada minuto
-MAX_WORKERS = 8               # 4-8 suele ir bien en Windows
+UPDATE_INTERVAL_SEC = 4
+MACHINE_LIST_REFRESH_SEC = 60
+MAX_WORKERS = 8
+
+# Buffer velocidad (Modbus)
+buffer_maquinas = {}  # {idMaquina: [{"timestamp":..., "piezas":...}, ...]}
 
 
-# 🔹 Buffers de lecturas por máquina
-buffer_maquinas = {}  # {nombre: [{"timestamp": ..., "piezas": ...}, ...]}
-ultimo_turno_valido = {}  # 👈 para congelar datos últimos válidos
+# =========================
+# DB / MODBUS HELPERS
+# =========================
 
 def get_connection():
-    """Devuelve una nueva conexión a la base de datos."""
-    # timeout=10 afecta operaciones; el Connection Timeout ideal va en CONN_STR
     return pyodbc.connect(CONN_STR, timeout=10)
 
+
 def is_machine_online(ip, port=502, timeout=0.4):
-    """Verifica si la máquina responde al puerto Modbus antes de leer datos"""
     try:
         with socket.create_connection((ip, port), timeout=timeout):
             return True
     except Exception:
         return False
 
-# 🔹 Obtener lista de máquinas
+
 def get_machines_from_db():
     conn = get_connection()
     cursor = conn.cursor()
@@ -112,7 +130,7 @@ def get_machines_from_db():
     """)
     machines = [
         {
-            "id": row[0],
+            "id": int(row[0]),
             "ip": row[1],
             "nombre": row[2],
             "velocidadMax": float(row[3]) if row[3] is not None else 0.0
@@ -123,8 +141,7 @@ def get_machines_from_db():
     return machines
 
 
-# 🔹 Leer tag 40001
-def read_speed(ip, timeout=0.8):
+def read_speed(ip, timeout=0.6):
     try:
         client = ModbusTcpClient(ip, port=502, timeout=timeout)
         if not client.connect():
@@ -139,337 +156,248 @@ def read_speed(ip, timeout=0.8):
         return None
 
 
+# =========================
+# SNAPSHOT SQL (1 query / ciclo)
+# =========================
+
+SNAPSHOT_SQL = r"""
+DECLARE @dia INT = (DATEPART(WEEKDAY, GETDATE()) + @@DATEFIRST - 2) % 7 + 1;
+
+WITH BaseMaquinas AS (
+    SELECT
+        M.idMaquina,
+        M.ip,
+        M.nombre,
+        CAST(ISNULL(M.velocidadMax, 0) AS float) AS velocidadMax,
+        CAST(ISNULL(M.piezasPorMin, 0) AS float) AS piezasPorMin
+    FROM Administracion.Maquinas M
+    WHERE M.ip IS NOT NULL
+      AND M.ip <> '192.168.250.12'
+      AND M.tipo = 0
+),
+TurnoActivo AS (
+    SELECT
+        BM.idMaquina,
+        HT.idTurno,
+        HT.idTM
+    FROM BaseMaquinas BM
+    LEFT JOIN Produccion.HistorialTurnos HT
+        ON HT.idMaquina = BM.idMaquina
+       AND HT.fechaFin IS NULL
+),
+AgregadoTurno AS (
+    SELECT
+        TA.idMaquina,
+
+        ISNULL(SUM(HC.cantidadFabricado), 0) AS totalFabricado,
+        ISNULL(SUM(HC.cantidadMerma), 0) AS totalMerma,
+
+        ISNULL(SUM(DATEDIFF(SECOND, 0, HC.tiempoMuerto)), 0) AS totalMuertoSeg,
+        ISNULL(SUM(DATEDIFF(SECOND, 0, HC.tiempoProduccion)), 0) AS totalProduccionSeg,
+
+        MIN(HC.fechaInicio) AS horaInicioMin,
+
+        COUNT(HC.idCorrida) AS cambios,
+
+        CAST(
+            SUM(CAST(DATEDIFF(SECOND, 0, HC.tiempoProduccion) AS float) * HC.pzaGolpe)
+            / NULLIF(SUM(CAST(DATEDIFF(SECOND, 0, HC.tiempoProduccion) AS float)), 0)
+        AS float) AS pzaGolpeProm
+    FROM TurnoActivo TA
+    LEFT JOIN Produccion.HistorialCorridas HC
+        ON HC.idHTurno = TA.idTurno
+    GROUP BY TA.idMaquina
+)
+SELECT
+    BM.idMaquina,
+    BM.ip,
+    BM.nombre,
+    BM.velocidadMax,
+    BM.piezasPorMin,
+
+    CAST(ISNULL(SL.horasTurno, 0) AS float) AS horasTurno,
+
+    ISNULL(ATu.totalFabricado, 0) AS totalFabricado,
+    ISNULL(ATu.totalMerma, 0) AS totalMerma,
+    ISNULL(ATu.totalMuertoSeg, 0) AS totalMuertoSeg,
+    ISNULL(ATu.totalProduccionSeg, 0) AS totalProduccionSeg,
+    ATu.horaInicioMin AS horaInicio,
+    ISNULL(ATu.cambios, 0) AS cambios,
+    ISNULL(ATu.pzaGolpeProm, 1) AS pzaGolpeProm,
+
+    COALESCE(PxM.nombreParo, 'Corriendo') AS paroActivo,
+
+    ISNULL(CA.cantidadPedido, 0) AS cantidadPedido,
+    ISNULL(CA.corridaFabricado, 0) AS corridaFabricado
+
+FROM BaseMaquinas BM
+LEFT JOIN TurnoActivo TA ON TA.idMaquina = BM.idMaquina
+LEFT JOIN AgregadoTurno ATu ON ATu.idMaquina = BM.idMaquina
+
+LEFT JOIN Produccion.TiemposMuertos TM ON TA.idTM = TM.idTM
+LEFT JOIN Administracion.ParosXMaquina PxM ON TM.idParoXMaquina = PxM.id
+
+LEFT JOIN Administracion.SemanaLaboral SL
+    ON SL.idMaquina = BM.idMaquina
+   AND SL.dia = @dia
+
+OUTER APPLY (
+    SELECT TOP 1
+        HC.cantidadPedido,
+        HC.cantidadFabricado AS corridaFabricado
+    FROM Produccion.HistorialCorridas HC
+    INNER JOIN Administracion.TurnosXMaquina TxM
+        ON HC.idTurnoXMaquina = TxM.id
+    WHERE TxM.idMaquina = BM.idMaquina
+      AND HC.fechaFin IS NULL
+    ORDER BY HC.idCorrida DESC
+) CA
+
+ORDER BY BM.nombre;
+"""
 
 
-def get_paro_activo(ip):
+def fetch_snapshot_all():
     """
-    Devuelve el nombre del paro activo actual de la máquina.
-    Si no hay paro activo (idTM es NULL), devuelve 'Corriendo'.
+    Regresa: { idMaquina: {col: val, ...}, ... }
+    1 solo query para todas las máquinas
     """
+    t0 = time.time()
     conn = get_connection()
-    cursor = conn.cursor()
-    query = """
-        SELECT 
-            PxM.nombreParo
-        FROM Produccion.HistorialTurnos HT
-        INNER JOIN Administracion.Maquinas M ON HT.idMaquina = M.idMaquina
-        LEFT JOIN Produccion.TiemposMuertos TM ON HT.idTM = TM.idTM
-        LEFT JOIN Administracion.ParosXMaquina PxM ON TM.idParoXMaquina = PxM.id
-        WHERE HT.fechaFin IS NULL 
-          AND M.ip = ?
+    try:
+        cur = conn.cursor()
+        cur.execute(SNAPSHOT_SQL)
+        cols = [c[0] for c in cur.description]
+        out = {}
+        for row in cur.fetchall():
+            d = dict(zip(cols, row))
+            mid = int(d["idMaquina"])
+            out[mid] = d
+        sql_ms = round((time.time() - t0) * 1000, 2)
+        return out, sql_ms
+    finally:
+        conn.close()
+
+
+# =========================
+# HELPERS (format / time)
+# =========================
+
+def seconds_to_hhmmss(sec: int) -> str:
+    try:
+        sec = int(sec or 0)
+    except Exception:
+        sec = 0
+    sec = max(0, sec)
+    h = sec // 3600
+    m = (sec % 3600) // 60
+    s = sec % 60
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def normalize_turno_start_dt(hora_inicio, now: datetime) -> datetime | None:
     """
-    cursor.execute(query, (ip,))
-    row = cursor.fetchone()
-    conn.close()
-
-    # Si no hay turno activo o no hay paro activo
-    if not row or row[0] is None:
-        return "Corriendo"
-
-    # Si existe un paro activo, devolver su nombre
-    return row[0]
-
-
-# 🔹 Consulta turno actual
-def get_turno_data(ip):
-    conn = get_connection()
-    cursor = conn.cursor()
-    query = """
-        SELECT 
-            ISNULL(SUM(HC.cantidadFabricado), 0) AS totalFabricado,
-            CAST(DATEADD(SECOND, SUM(DATEDIFF(SECOND,0,HC.tiempoMuerto)), 0) AS time(7)) AS totalMuerto,
-            CAST(DATEADD(SECOND, SUM(DATEDIFF(SECOND,0,HC.tiempoProduccion)), 0) AS time(7)) AS totalProduccion,
-            CAST(MIN(HC.fechaInicio) AS time(7)) AS horaInicio,
-            COUNT(*) AS Cambios,
-            ISNULL(SUM(HC.cantidadMerma), 0) AS cantidadMerma
-        FROM Produccion.HistorialTurnos HT
-        INNER JOIN Produccion.HistorialCorridas HC ON HT.idTurno = HC.idHTurno
-        INNER JOIN Administracion.Maquinas M ON HT.idMaquina = M.idMaquina
-        WHERE HT.fechaFin IS NULL 
-          AND M.ip = ?
-        GROUP BY HT.cambiosTrabajos
+    - si hora_inicio es datetime: regresa tal cual
+    - si es time: lo combina con la fecha de hoy y maneja cruce de medianoche
     """
-    cursor.execute(query, (ip,))
-    row = cursor.fetchone()
-    conn.close()
-
-    # ⚠️ Si no hay datos válidos, devolvemos None
-    if not row or all(v is None for v in row):
+    if hora_inicio is None:
         return None
 
-    # 🧩 Mapeo ordenado de columnas del query:
-    # 0: totalFabricado
-    # 1: totalMuerto
-    # 2: totalProduccion
-    # 3: horaInicio
-    # 4: Cambios
-    # 5: cantidadMerma
-    return {
-        "totalFabricado": int(row[0]) if row[0] is not None else 0,
-        "totalMuerto": str(row[1]) if row[1] is not None else "00:00:00",
-        "totalProduccion": str(row[2]) if row[2] is not None else "00:00:00",
-        "HoraInicio": str(row[3]) if row[3] is not None else "00:00:00",
-        "Cambios": int(row[4]) if row[4] is not None else 0,
-        "totalMerma": int(row[5]) if row[5] is not None else 0
-    }
+    if isinstance(hora_inicio, datetime):
+        return hora_inicio
+
+    # si viene como time (pyodbc puede regresarlo como datetime.time)
+    try:
+        hi_time = hora_inicio  # expected: datetime.time
+        dt = datetime.combine(now.date(), hi_time)
+        # si la horaInicio "está en el futuro" vs ahora, asumimos que empezó ayer (cruce medianoche)
+        if dt > now:
+            dt = dt - timedelta(days=1)
+        return dt
+    except Exception:
+        return None
 
 
+# =========================
+# OEE (segundos)
+# =========================
 
-
-
-def get_avance_real(ip):
-    
-    conn = get_connection()
-    cursor = conn.cursor()
-    query = """
-        SELECT TOP 1 
-            HC.idCorrida,
-            HC.cantidadPedido,
-            HC.cantidadFabricado
-        FROM Produccion.HistorialCorridas HC
-        INNER JOIN Administracion.TurnosXMaquina TxM ON HC.idTurnoXMaquina = TxM.id
-        INNER JOIN Administracion.Maquinas M ON TxM.idMaquina = M.idMaquina
-        WHERE M.ip = ? AND HC.fechaFin IS NULL
-        ORDER BY HC.idCorrida DESC
-    """
-    cursor.execute(query, (ip,))
-    row = cursor.fetchone()
-    conn.close()
-
-    if not row or row[1] == 0:
-        return 0  # Sin avance si no hay pedido o no hay corrida activa
-
-    cantidadFabricada = row[2] if row[2] else 0
-    cantidadPedido = row[1]
-
-    avance = round(cantidadFabricada / cantidadPedido * 100, 1)
-    return avance
-    
-    
-def get_avance_teorico(ip, turno_data=None):
-    from datetime import datetime, date, timedelta
-
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    query = """
-    SELECT TOP 1
-        M.piezasPorMin,
-        SL.horasTurno
-    FROM Administracion.Maquinas M
-    INNER JOIN Administracion.SemanaLaboral SL ON M.idMaquina = SL.idMaquina
-    WHERE M.ip = ?
-      AND SL.dia = (DATEPART(WEEKDAY, GETDATE()) + @@DATEFIRST - 2) % 7 + 1
-    """
-    cursor.execute(query, (ip,))
-    row = cursor.fetchone()
-    conn.close()
-
-    if not row:
-        return 0
-
-    piezasPorMin = float(row[0])
-    horasTurno = float(row[1])
-
-    # 🔹 Usar turno_data si ya lo traemos (evita query extra)
-    turno = turno_data if turno_data is not None else get_turno_data(ip)
-
-    if not turno or "HoraInicio" not in turno or turno["HoraInicio"] == "00:00:00":
-        return 0
-
-    hora_inicio_str = turno["HoraInicio"]
-    hora_inicio_time = datetime.strptime(hora_inicio_str.split(".")[0], "%H:%M:%S").time()
-    ahora = datetime.now()
-
-    if hora_inicio_time > ahora.time():
-        hora_inicio_dt = datetime.combine(date.today() - timedelta(days=1), hora_inicio_time)
-    else:
-        hora_inicio_dt = datetime.combine(date.today(), hora_inicio_time)
-
-    minutos_transcurridos = max(0, (ahora - hora_inicio_dt).total_seconds() / 60)
-
-    total_teorico = piezasPorMin * horasTurno * 60
-    piezas_teoricas_ahora = piezasPorMin * minutos_transcurridos
-
-    return round(min(piezas_teoricas_ahora / total_teorico * 100, 100), 1) if total_teorico > 0 else 0
-
-
-
-# 🔹 Avance real del turno
-def get_avance_real_turno(ip, turno_data=None):
-    from datetime import datetime, date, timedelta
-
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    query = """
-    SELECT TOP 1
-        M.piezasPorMin,
-        SL.horasTurno
-    FROM Administracion.Maquinas M
-    INNER JOIN Administracion.SemanaLaboral SL ON M.idMaquina = SL.idMaquina
-    WHERE M.ip = ?
-      AND SL.dia = (DATEPART(WEEKDAY, GETDATE()) + @@DATEFIRST - 2) % 7 + 1
-    """
-    cursor.execute(query, (ip,))
-    row = cursor.fetchone()
-    conn.close()
-
-    if not row:
-        return 0
-
-    piezas_por_min = float(row[0])
-    horas_turno = float(row[1])
-    total_teorico_turno = piezas_por_min * horas_turno * 60
-
-    turno = turno_data if turno_data is not None else get_turno_data(ip)
-    if not turno or turno.get("HoraInicio") == "00:00:00":
-        return 0
-
-    # OJO: realmente aquí no necesitas hora inicio para el % del turno completo,
-    # pero lo conservamos porque tu lógica lo usa en otros lados.
-    total_fabricado = float(turno.get("totalFabricado", 0))
-    return round((total_fabricado / total_teorico_turno) * 100, 1) if total_teorico_turno > 0 else 0
-
-
-def get_pzas_por_golpe(ip):
-    """
-    Calcula el pzaGolpe promedio ponderado del turno actual.
-    Si solo hay una corrida activa, devuelve su pzaGolpe.
-    Si no hay datos, devuelve 1.
-    """
-    conn = get_connection()
-    cursor = conn.cursor()
-    query = """
-        SELECT 
-            CAST(
-                SUM(CAST(DATEDIFF(SECOND, 0, HC.tiempoProduccion) AS FLOAT) * HC.pzaGolpe)
-                / NULLIF(SUM(CAST(DATEDIFF(SECOND, 0, HC.tiempoProduccion) AS FLOAT)), 0)
-            AS FLOAT) AS pzaGolpePromedio
-        FROM Produccion.HistorialCorridas HC
-        INNER JOIN Produccion.HistorialTurnos HT ON HC.idHTurno = HT.idTurno
-        INNER JOIN Administracion.Maquinas M ON HT.idMaquina = M.idMaquina
-        WHERE M.ip = ?
-          AND HT.fechaFin IS NULL
-    """
-    cursor.execute(query, (ip,))
-    row = cursor.fetchone()
-    conn.close()
-
-    if not row or row[0] is None:
-        return 1  # default si no hay dato
-    return round(row[0], 2)
-
-
-
-# ------------------------
-# 📊 Helpers OEE
-# ------------------------
-
-def calcular_oee(turno, velocidad_max, piezas_por_golpe=1, tiempo_autorizado_cambio=0):
-    """
-    Calcula el OEE del turno completo.
-    Ajusta disponibilidad restando tiempos muertos autorizados por cambios.
-    Incluye ajuste dinámico de piezas por golpe.
-    """
-
-    if not turno or turno["totalFabricado"] == 0:
+def calcular_oee_segundos(
+    totalFabricado,
+    totalMerma,
+    muerto_seg,
+    produccion_seg,
+    velocidad_max,
+    piezas_por_golpe=1,
+    tiempo_autorizado_cambio=0,
+    cambios=0
+):
+    if not totalFabricado or int(totalFabricado) <= 0:
         return {"Disponibilidad": 0, "Rendimiento": 0, "Calidad": 0, "OEE": 0}
 
-    # 🔹 Conversión a segundos
-    def to_seconds(t):
-        if isinstance(t, str):
-            try:
-                h, m, s = map(int, t.split(":"))
-                return h * 3600 + m * 60 + s
-            except:
-                return 0
-        return 0
+    tiempo_muerto = max(0, int(muerto_seg or 0))
+    tiempo_prod = max(0, int(produccion_seg or 0))
+    tiempo_total = tiempo_muerto + tiempo_prod
 
-    tiempo_muerto = to_seconds(turno.get("totalMuerto", "00:00:00"))
-    tiempo_produccion = to_seconds(turno.get("totalProduccion", "00:00:00"))
-    tiempo_total = tiempo_muerto + tiempo_produccion
-    cambios = int(turno.get("Cambios", 0))
-
-    # 🚫 Evitar divisiones entre cero
-    if tiempo_total == 0 or velocidad_max == 0:
+    if tiempo_total <= 0 or not velocidad_max or float(velocidad_max) <= 0:
         return {"Disponibilidad": 0, "Rendimiento": 0, "Calidad": 0, "OEE": 0}
 
-    # 🔸 Ajuste de tiempos muertos autorizados
-    if tiempo_autorizado_cambio > 0 and cambios > 0:
-        autorizado_segundos = cambios * tiempo_autorizado_cambio * 60
-        autorizado_segundos = min(autorizado_segundos, tiempo_muerto)
-        tiempo_muerto -= autorizado_segundos
-        tiempo_produccion += autorizado_segundos
+    cambios = int(cambios or 0)
+    if tiempo_autorizado_cambio and cambios:
+        autorizado_seg = cambios * int(tiempo_autorizado_cambio) * 60
+        autorizado_seg = min(autorizado_seg, tiempo_muerto)
+        tiempo_muerto -= autorizado_seg
+        tiempo_prod += autorizado_seg
 
-    # 🔸 DISPONIBILIDAD
-    disponibilidad = tiempo_produccion / tiempo_total
+    disponibilidad = tiempo_prod / tiempo_total
 
-    # 🔸 RENDIMIENTO (ajustado por piezas por golpe)
-    if tiempo_produccion > 0 and velocidad_max > 0:
-        # la velocidad_max está en piezas/hora base (por 1 golpe)
-        # por tanto multiplicamos por piezas_por_golpe
-        velocidad_real_hora = velocidad_max * piezas_por_golpe
+    velocidad_real_hora = float(velocidad_max) * float(piezas_por_golpe or 1)
+    if tiempo_prod > 0 and velocidad_real_hora > 0:
         tiempo_ciclo_ideal = 3600 / velocidad_real_hora
-        rendimiento = min((tiempo_ciclo_ideal * int(turno["totalFabricado"])) / tiempo_produccion, 1)
+        rendimiento = min((tiempo_ciclo_ideal * int(totalFabricado)) / tiempo_prod, 1)
     else:
         rendimiento = 0
 
-    # 🔸 CALIDAD
-    fabricado = int(turno.get("totalFabricado", 0))
-    merma = int(turno.get("totalMerma", 0)) if turno.get("totalMerma") else 0
+    fabricado = int(totalFabricado)
+    merma = int(totalMerma or 0)
     calidad = ((fabricado - merma) / fabricado) if fabricado > 0 else 0
 
-    # 🔸 OEE FINAL
     oee = disponibilidad * rendimiento * calidad
-
     return {
         "Disponibilidad": round(disponibilidad * 100, 2),
         "Rendimiento": round(rendimiento * 100, 2),
         "Calidad": round(calidad * 100, 2),
-        "OEE": round(oee * 100, 2)
+        "OEE": round(oee * 100, 2),
     }
 
 
-def prepare_machine_data(m, now=None):
-    """
-    Devuelve todos los datos calculados de la máquina,
-    lista para ser consumida por cualquier API.
-    """
+# =========================
+# MAIN MACHINE PREP (NO SQL)
+# =========================
+
+def prepare_machine_data(m, now=None, snap_row=None):
     if now is None:
         now = datetime.now()
 
     machine_id = m["id"]
+    ip = m["ip"]
 
-    # 🔥 Prueba de vida por lectura real
-    current_piezas = read_speed(m["ip"], timeout=0.8)
+    # 1) Modbus “prueba de vida”
+    current_piezas = read_speed(ip, timeout=0.6)
     if current_piezas is None:
         return {"id": machine_id, "nombre": m["nombre"], "apagada": True}
 
-    # 📦 Datos de turno actual
-    turno = get_turno_data(m["ip"])
+    # 2) Si no hay snapshot -> sin datos de turno (pero la máquina está viva)
+    if not snap_row:
+        return {"id": machine_id, "nombre": m["nombre"], "estado": "SIN TRABAJO CARGADO", "apagada": False}
 
-    if turno is None:
-        if machine_id in ultimo_turno_valido and (now - ultimo_turno_valido[machine_id][1]).total_seconds() < 120:
-            turno = ultimo_turno_valido[machine_id][0]
-        else:
-            return {
-                "id": machine_id,
-                "nombre": m["nombre"],
-                "estado": "SIN TRABAJO CARGADO"
-            }
-    else:
-        ultimo_turno_valido[machine_id] = (turno, now)
-
-    # 📊 Buffer de velocidad
+    # 3) Buffer velocidad
     if machine_id not in buffer_maquinas:
         buffer_maquinas[machine_id] = []
-
     buffer_maquinas[machine_id].append({"timestamp": now, "piezas": current_piezas})
     if len(buffer_maquinas[machine_id]) > 50:
         buffer_maquinas[machine_id].pop(0)
 
-    # ⚙️ Calcular velocidad
     buf = buffer_maquinas[machine_id]
     velocidad_piezas_hora = 0
     estado = "Parada"
@@ -477,56 +405,106 @@ def prepare_machine_data(m, now=None):
     if len(buf) >= 2:
         diffs = []
         for i in range(1, len(buf)):
-            dt = (buf[i]["timestamp"] - buf[i-1]["timestamp"]).total_seconds()
-            dp = buf[i]["piezas"] - buf[i-1]["piezas"]
+            dt = (buf[i]["timestamp"] - buf[i - 1]["timestamp"]).total_seconds()
+            dp = buf[i]["piezas"] - buf[i - 1]["piezas"]
             if dt > 0:
                 diffs.append(dp / dt * 3600)
 
         if diffs:
             velocidad_piezas_hora = round(sum(diffs) / len(diffs), 0)
 
+        # Regla corriendo
         if (buf[-1]["timestamp"] - buf[-2]["timestamp"]).total_seconds() <= 20 and buf[-1]["piezas"] > buf[-2]["piezas"]:
             estado = "Corriendo"
         else:
-            estado = get_paro_activo(m["ip"])
+            estado = snap_row.get("paroActivo") or "Parada"
             velocidad_piezas_hora = 0
 
-    avance_real = get_avance_real(m["ip"])
-    avance_teorico = get_avance_teorico(m["ip"], turno_data=turno)
-    avance_real_turno = get_avance_real_turno(m["ip"], turno_data=turno)
+    # 4) Datos de turno desde snapshot
+    total_fab = int(snap_row.get("totalFabricado") or 0)
+    merma = int(snap_row.get("totalMerma") or 0)
+    muerto_seg = int(snap_row.get("totalMuertoSeg") or 0)
+    prod_seg = int(snap_row.get("totalProduccionSeg") or 0)
+    cambios = int(snap_row.get("cambios") or 0)
+    pzaGolpe = float(snap_row.get("pzaGolpeProm") or 1)
 
-    pzas_golpe = get_pzas_por_golpe(m["ip"])
+    hora_inicio = snap_row.get("horaInicio")
+    hora_inicio_dt = normalize_turno_start_dt(hora_inicio, now)
 
-    oee = calcular_oee(
-        turno,
-        m.get("velocidadMax", 0),
-        piezas_por_golpe=pzas_golpe,
-        tiempo_autorizado_cambio=16
+    # Si no hay turno activo real (ajusta aquí si tu SQL tiene otra señal)
+    if (hora_inicio_dt is None) and total_fab == 0 and (muerto_seg + prod_seg) == 0:
+        return {"id": machine_id, "nombre": m["nombre"], "estado": "SIN TRABAJO CARGADO", "apagada": False}
+
+    # 5) Avance real (corrida activa)
+    pedido = float(snap_row.get("cantidadPedido") or 0)
+    corrida_fab = float(snap_row.get("corridaFabricado") or 0)
+    avance_real = round((corrida_fab / pedido) * 100, 1) if pedido > 0 else 0
+
+    # 6) Avances teóricos
+    piezasPorMin = float(snap_row.get("piezasPorMin") or 0)
+    horasTurno = float(snap_row.get("horasTurno") or 0)
+
+    avance_teorico = 0
+    avance_real_turno = 0
+
+    if piezasPorMin > 0 and horasTurno > 0:
+        total_teorico_turno = piezasPorMin * horasTurno * 60
+
+        # % real del turno completo
+        if total_teorico_turno > 0:
+            avance_real_turno = round((total_fab / total_teorico_turno) * 100, 1)
+
+        # % teórico por tiempo transcurrido desde horaInicio
+        if hora_inicio_dt is not None and total_teorico_turno > 0:
+            minutos = max(0, (now - hora_inicio_dt).total_seconds() / 60.0)
+            piezas_teoricas_ahora = piezasPorMin * minutos
+            avance_teorico = round(min((piezas_teoricas_ahora / total_teorico_turno) * 100, 100), 1)
+
+    # 7) OEE
+    velMax = float(snap_row.get("velocidadMax") or m.get("velocidadMax", 0) or 0)
+    oee = calcular_oee_segundos(
+        totalFabricado=total_fab,
+        totalMerma=merma,
+        muerto_seg=muerto_seg,
+        produccion_seg=prod_seg,
+        velocidad_max=velMax,
+        piezas_por_golpe=pzaGolpe,
+        tiempo_autorizado_cambio=16,
+        cambios=cambios
     )
+
+    # Formatos
+    hora_inicio_str = "00:00:00"
+    if hora_inicio_dt is not None:
+        hora_inicio_str = hora_inicio_dt.strftime("%H:%M:%S")
 
     return {
         "id": machine_id,
         "nombre": m["nombre"],
-        "cantidad": f"{int(turno['totalFabricado']):,}",
-        "Trabajos": turno["Cambios"],
-        "horaInicio": turno["HoraInicio"],
-        "tiempoMuerto": turno["totalMuerto"],
+
+        "cantidad": f"{total_fab:,}",
+        "Trabajos": cambios,
+        "horaInicio": hora_inicio_str,
+        "tiempoMuerto": seconds_to_hhmmss(muerto_seg),
+
         "estado": estado,
         "velocidadPiezasPorHora": f"{int(velocidad_piezas_hora):,}",
+
         "avanceReal": avance_real,
         "avanceTeorico": avance_teorico,
         "avanceRealTurno": avance_real_turno,
+
         "oee": oee["OEE"],
         "disponibilidad": oee["Disponibilidad"],
         "rendimiento": oee["Rendimiento"],
         "calidad": oee["Calidad"],
-        "pzaGolpe": pzas_golpe,
+
+        "pzaGolpe": pzaGolpe,
         "apagada": False
     }
 
 
 def build_mini_from_machine_data(d):
-    # d es el dict final de prepare_machine_data
     if d.get("apagada"):
         return {
             "id": d["id"],
@@ -547,7 +525,6 @@ def build_mini_from_machine_data(d):
             "tm": "00:00:00",
             "avance_real": 0
         }
-    # mapea campos ya calculados
     return {
         "id": d["id"],
         "nombre": d["nombre"],
@@ -559,6 +536,10 @@ def build_mini_from_machine_data(d):
     }
 
 
+# =========================
+# WORKER LOOP
+# =========================
+
 def update_all_data_loop():
     last_machine_refresh = 0
     machines = []
@@ -568,7 +549,7 @@ def update_all_data_loop():
         errs = []
 
         try:
-            # refrescar lista máquinas cada N segundos (no en cada ciclo)
+            # refrescar lista máquinas
             if (time.time() - last_machine_refresh) > MACHINE_LIST_REFRESH_SEC or not machines:
                 try:
                     machines = get_machines_from_db()
@@ -577,32 +558,36 @@ def update_all_data_loop():
                     errs.append(f"get_machines_from_db: {e}")
                     machines = []
 
+            # snapshot SQL 1 vez por ciclo
+            snap = {}
+            sql_ms = None
+            try:
+                snap, sql_ms = fetch_snapshot_all()
+            except Exception as e:
+                errs.append(f"fetch_snapshot_all: {e}")
+                snap = {}
+
             results_by_id = {}
 
             if machines:
                 now = datetime.now()
                 with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
-                    futs = {ex.submit(prepare_machine_data, m, now): m for m in machines}
+                    futs = {
+                        ex.submit(prepare_machine_data, m, now, snap.get(m["id"])): m
+                        for m in machines
+                    }
                     for fut in as_completed(futs):
                         m = futs[fut]
                         try:
                             results_by_id[m["id"]] = fut.result()
                         except Exception as e:
                             errs.append(f"machine {m.get('ip')} {m.get('nombre')}: {e}")
-                            results_by_id[m["id"]] = {
-                                "id": m["id"],
-                                "nombre": m["nombre"],
-                                "apagada": True
-                            }
+                            results_by_id[m["id"]] = {"id": m["id"], "nombre": m["nombre"], "apagada": True}
 
             results = [
-                results_by_id.get(
-                    m["id"],
-                    {"id": m["id"], "nombre": m["nombre"], "apagada": True}
-                )
+                results_by_id.get(m["id"], {"id": m["id"], "nombre": m["nombre"], "apagada": True})
                 for m in machines
             ]
-
             mini = {"maquinas": [build_mini_from_machine_data(d) for d in results]}
 
         except Exception as e:
@@ -610,6 +595,7 @@ def update_all_data_loop():
             errs.append(f"worker crash: {e}")
             results = []
             mini = {"maquinas": []}
+            sql_ms = None
 
         latency_ms = round((time.time() - start) * 1000, 2)
 
@@ -619,16 +605,17 @@ def update_all_data_loop():
             DATA_CACHE["last_update"] = datetime.now().isoformat()
             DATA_CACHE["last_update_ts"] = time.time()
             DATA_CACHE["last_latency_ms"] = latency_ms
-            DATA_CACHE["errors"] = errs[-10:]  # 🔥 últimos 10
+            DATA_CACHE["last_sql_ms"] = sql_ms
+            DATA_CACHE["errors"] = errs[-10:]
 
-        log.info(f"Ciclo | machines={len(machines)} | latency_ms={latency_ms} | errs={len(errs)}")
+        log.info(f"Ciclo | machines={len(machines)} | sql_ms={sql_ms} | latency_ms={latency_ms} | errs={len(errs)}")
         for e in errs[-3:]:
             log.warning(f"Worker err: {e}")
 
         elapsed = time.time() - start
         sleep_for = max(0.1, UPDATE_INTERVAL_SEC - elapsed)
+        log.info(f"Sleep_for={round(sleep_for,2)}s | elapsed={round(elapsed,2)}s | target={UPDATE_INTERVAL_SEC}s")
         time.sleep(sleep_for)
-
 
 
 def start_background_updater():
@@ -637,10 +624,15 @@ def start_background_updater():
     t.start()
 
 
+# =========================
+# MEDIA + TICKER HELPERS
+# =========================
+
 def ensure_machine_media_folder(machine_id: int):
     path = os.path.join(MACHINES_MEDIA_DIR, str(machine_id))
     os.makedirs(path, exist_ok=True)
     return path
+
 
 def _admin_key_ok(req) -> bool:
     expected = os.getenv("INFOBOX_ADMIN_KEY", "").strip()
@@ -649,11 +641,13 @@ def _admin_key_ok(req) -> bool:
     k = (req.args.get("key") or req.headers.get("X-InfoBox-Key") or "").strip()
     return k == expected
 
+
 def _ensure_ticker_file():
     os.makedirs(os.path.dirname(TICKER_CSV), exist_ok=True)
     if not os.path.exists(TICKER_CSV):
         with open(TICKER_CSV, "w", newline="", encoding="utf-8") as f:
             f.write("mensaje,duracion,activo,importancia\n")
+
 
 def _read_ticker_all():
     _ensure_ticker_file()
@@ -663,7 +657,6 @@ def _read_ticker_all():
         sample = f.read(4096)
         f.seek(0)
 
-        # detectar delimitador
         try:
             dialect = csv.Sniffer().sniff(sample, delimiters=",;")
         except Exception:
@@ -676,23 +669,19 @@ def _read_ticker_all():
         for row in reader:
             msg = (row.get("mensaje") or "").strip()
 
-            # activo
             activo_raw = str(row.get("activo", "1")).strip().lower()
-            activo = 1 if activo_raw in ("1","true","si","yes","y") else 0
+            activo = 1 if activo_raw in ("1", "true", "si", "yes", "y") else 0
 
-            # duración
             try:
                 dur = int(str(row.get("duracion", "6")).strip())
             except Exception:
                 dur = 6
             dur = max(2, dur)
 
-            # importancia
             imp = (row.get("importancia") or "baja").strip().lower()
-            if imp not in ("baja","media","alta"):
+            if imp not in ("baja", "media", "alta"):
                 imp = "baja"
 
-            # si no hay mensaje, ignorar
             if not msg:
                 continue
 
@@ -705,10 +694,10 @@ def _read_ticker_all():
 
     return items
 
+
 def _write_ticker_all(items):
     _ensure_ticker_file()
 
-    # backup con timestamp
     try:
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         bak = TICKER_CSV + f".bak_{ts}"
@@ -716,13 +705,12 @@ def _write_ticker_all(items):
     except Exception:
         pass
 
-    # escribir a temp y luego swap (más seguro)
     tmp = TICKER_CSV + ".tmp"
     with open(tmp, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["mensaje","duracion","activo","importancia"])
+        w.writerow(["mensaje", "duracion", "activo", "importancia"])
         for it in items:
-            msg = str(it.get("mensaje","")).strip()
+            msg = str(it.get("mensaje", "")).strip()
             if not msg:
                 continue
 
@@ -733,10 +721,10 @@ def _write_ticker_all(items):
             dur = max(2, dur)
 
             activo = it.get("activo", 1)
-            activo = 1 if str(activo).strip().lower() in ("1","true","si","yes","y") else 0
+            activo = 1 if str(activo).strip().lower() in ("1", "true", "si", "yes", "y") else 0
 
-            imp = str(it.get("importancia","baja")).strip().lower()
-            if imp not in ("baja","media","alta"):
+            imp = str(it.get("importancia", "baja")).strip().lower()
+            if imp not in ("baja", "media", "alta"):
                 imp = "baja"
 
             w.writerow([msg, dur, activo, imp])
@@ -747,53 +735,51 @@ def _write_ticker_all(items):
 def _admin_logged_in():
     return session.get("infobox_admin") is True
 
+
 def _require_admin():
     if not _admin_logged_in():
         return redirect(url_for("infobox_admin_login"))
     return None
 
 
-# Página principal: todas las máquinas en tarjetas
+# =========================
+# ROUTES
+# =========================
+
 @app.route("/")
 def index():
     return render_template("index.html")
 
 
-# Página de inicio tipo dashboard (lista de enlaces a cada máquina)
 @app.route("/maquinas")
 def lista_maquinas():
     machines = get_machines_from_db()
     return render_template("dashboard.html", machines=machines)
 
 
-# Página individual de una máquina
 @app.route("/mach<int:machine_id>")
 def maquina(machine_id):
     machines = get_machines_from_db()
     machine = None
     if 0 < machine_id <= len(machines):
-        machine = machines[machine_id - 1]  # porque loop.index empieza en 1
+        machine = machines[machine_id - 1]
     if not machine:
         return "Máquina no encontrada", 404
     return render_template("maquina.html", machine=machine)
 
 
-# API general: devuelve todas las máquinas (desde cache)
 @app.route("/api/data")
 def api_data():
     with CACHE_LOCK:
         return jsonify(DATA_CACHE["machines"])
 
 
-# API individual: devuelve solo una máquina (desde cache)
 @app.route("/api/machine/<int:machine_id>")
 def api_machine(machine_id):
     with CACHE_LOCK:
         machine = next((m for m in DATA_CACHE["machines"] if m.get("id") == machine_id), None)
-
     if not machine:
         return jsonify({"error": "Máquina no encontrada"}), 404
-
     return jsonify(machine)
 
 
@@ -815,6 +801,7 @@ def api_status():
 
         machines_count = len(DATA_CACHE.get("machines") or [])
         last_latency_ms = DATA_CACHE.get("last_latency_ms")
+        last_sql_ms = DATA_CACHE.get("last_sql_ms")
         errors_last10 = (DATA_CACHE.get("errors") or [])[-10:]
 
     if last_ts is None:
@@ -837,11 +824,11 @@ def api_status():
         "machines_count": machines_count,
         "worker_errors_last10": errors_last10,
         "last_update_latency_ms": last_latency_ms,
+        "last_sql_ms": last_sql_ms,
         "last_update_iso": DATA_CACHE.get("last_update")
     })
 
 
-# Lista de máquinas para InfoBox (y crea carpetas)
 @app.route("/api/machines")
 def api_machines():
     machines = get_machines_from_db()
@@ -850,7 +837,6 @@ def api_machines():
     return jsonify({"machines": machines})
 
 
-# Servir media local
 @app.get("/media/machines/<int:machine_id>/<path:filename>")
 def serve_machine_media(machine_id: int, filename: str):
     folder = ensure_machine_media_folder(machine_id)
@@ -860,7 +846,6 @@ def serve_machine_media(machine_id: int, filename: str):
     return send_from_directory(folder, filename)
 
 
-# API: listar media por máquina
 @app.get("/api/infobox/machine/<int:machine_id>/media")
 def infobox_machine_media(machine_id: int):
     folder = ensure_machine_media_folder(machine_id)
@@ -877,7 +862,6 @@ def infobox_machine_media(machine_id: int):
     return jsonify({"machine_id": machine_id, "files": files})
 
 
-# API ticker público (solo activos)
 @app.get("/api/infobox/ticker")
 def infobox_ticker():
     if not os.path.exists(TICKER_CSV):
@@ -927,14 +911,13 @@ def infobox_ticker():
     return jsonify({"items": items})
 
 
-# Página InfoBox
 @app.route("/infobox")
 def infobox():
     return render_template("infobox.html")
 
 
 # =========================
-#   ADMIN: LOGIN ESTÁTICO
+# ADMIN LOGIN
 # =========================
 
 @app.get("/infobox/admin/login")
@@ -971,10 +954,6 @@ def infobox_admin_page():
     return render_template("infobox_admin.html")
 
 
-# =========================
-#   ADMIN API (SESION)
-# =========================
-
 @app.get("/api/infobox/admin/ticker")
 def infobox_admin_get_ticker():
     if not _admin_logged_in():
@@ -997,8 +976,11 @@ def infobox_admin_save_ticker():
     return jsonify({"ok": True, "items": _read_ticker_all()})
 
 
+# =========================
+# MAIN
+# =========================
 
 if __name__ == "__main__":
     start_background_updater()
-    app.run(host="0.0.0.0", port=8083, debug=True)
+    app.run(host="0.0.0.0", port=8083, debug=False)
 
