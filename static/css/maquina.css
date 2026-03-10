@@ -255,3 +255,146 @@ h1, #machine-name {
 .sys-dot.amarillo{ background: #f9a825; }
 .sys-dot.rojo{ background: #c62828; }
 .sys-dot.gris{ background: #607d8b; }
+
+
+/* =========================================================
+   🤖 TICKER IA (OPCIONAL)
+========================================================= */
+.ai-ticker-wrap{
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 2px solid rgba(217,179,0,0.55);
+  border-radius: 16px;
+  background: rgba(0,0,0,0.92);
+  box-shadow: 0 0 18px rgba(217,179,0,0.18);
+  z-index: 9999;
+}
+
+.ai-ticker-badge{
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  padding: 8px 12px;
+  border-radius: 12px;
+  color: #000;
+  background: #D9B300;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ai-ticker-viewport{
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  position: relative;
+}
+
+.ai-ticker-text{
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 18px;
+  color: #fff;
+  text-shadow: 0 0 10px rgba(217,179,0,0.12);
+  will-change: transform;
+  transform: translateX(0);
+}
+
+.ai-ticker-text.ai-animate{
+  animation-name: ai-ticker-move;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes ai-ticker-move{
+  from { transform: translateX(var(--start)); }
+  to   { transform: translateX(var(--end)); }
+}
+
+
+/* =========================
+   AJUSTE DE ESPACIO GENERAL
+   ========================= */
+
+/* Reserva espacio para el ticker fijo */
+body{
+  padding-bottom: 100px; /* 50px ticker + 12px bottom + margen */
+}
+
+/* Quita doble espacio arriba: el H1 ya no mete márgenes enormes */
+h1, #machine-name{
+  margin-top: 0;
+  margin-bottom: 0;
+  font-size: 3.0vw; /* un toque más compacto */
+}
+
+/* Reduce separación entre título y card */
+.title-row{
+  margin: 6px 0 6px 0;  /* antes solo bottom:10px */
+  gap: 10px;
+}
+
+/* Card más “aprovechadora” de pantalla */
+.card{
+  margin: 1vw;         /* antes 2vw */
+  padding: 1.4vw;      /* antes 2vw */
+  border-radius: 18px; /* opcional: un poco más compacto */
+}
+
+/* Reduce un poquito el gap interno para que no se vea todo tan “separado” */
+.main-layout{
+  gap: 2vw;            /* antes 3vw */
+}
+
+/* Panel izquierdo: menos separación vertical */
+.left-panel{
+  gap: 1.4vw;          /* antes 2vw */
+}
+
+/* Barras: menos espacio abajo */
+.progress-item{
+  margin-bottom: 1.0vw; /* antes 1.5vw */
+}
+
+/* OEE row: menos margen arriba */
+.oee-kpi-row{
+  margin-top: 1.2vw;    /* antes 2vw */
+}
+
+/* Ticker un poco más delgado para que no estorbe */
+.ai-ticker-wrap{
+  height: 42px;         /* antes 50px */
+  bottom: 10px;         /* antes 12px */
+  padding: 0 12px;      /* antes 14px */
+  border-radius: 14px;  /* un poquito más compacto */
+}
+
+.ai-ticker-text{
+  font-size: 16px;      /* antes 18px */
+}
+
+
+.ai-ticker-wrap{
+  height: 70px;          /* antes 42-50 */
+  bottom: 14px;
+  padding: 0 18px;
+  border-width: 3px;
+  box-shadow: 0 0 25px rgba(217,179,0,0.25);
+}
+
+.ai-ticker-badge{
+  font-size: 18px;       /* antes 14 */
+  padding: 10px 16px;
+  border-radius: 14px;
+}
+
+.ai-ticker-text{
+  font-size: 22px;       /* antes 16-18 */
+  font-weight: 600;
+}

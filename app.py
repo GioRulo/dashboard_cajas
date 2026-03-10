@@ -5,7 +5,10 @@ import pyodbc
 import time
 from datetime import datetime, date, timedelta
 from dotenv import load_dotenv
-load_dotenv()
+from services.ai_providers import chat
+
+
+load_dotenv(override=True)
 
 from config import CONN_STR
 
@@ -87,6 +90,7 @@ CACHE_LOCK = threading.Lock()
 DATA_CACHE = {
     "machines": [],
     "mini": {"maquinas": []},
+    "ai": {},                 # {machine_id: {"text": "...", "ts": "...", "model":"..."}}
     "last_update": None,
     "last_update_ts": None,
     "last_latency_ms": None,
@@ -624,6 +628,165 @@ def start_background_updater():
     t.start()
 
 
+def _ai_enabled():
+    return (os.getenv("AI_ENABLED") or "false").strip().lower() in ("1","true","yes","si")
+
+def ai_loop():
+    interval = int(os.getenv("AI_INTERVAL_SEC") or "600")
+    MAX_LEN = 220
+
+    import random
+    import re
+
+    def band(x, low, high):
+        try:
+            x = float(x)
+        except Exception:
+            x = 0.0
+        if x <= low:
+            return "bajo"
+        if x >= high:
+            return "alto"
+        return "medio"
+
+    def tm_band(tm_str: str) -> str:
+        # Espera "HH:MM:SS"
+        try:
+            hh = int(str(tm_str).split(":")[0])
+        except Exception:
+            hh = 0
+        return "alto" if hh >= 1 else "bajo"
+
+    while True:
+        try:
+            if not _ai_enabled():
+                time.sleep(2)
+                continue
+
+            with CACHE_LOCK:
+                machines = list(DATA_CACHE["machines"])
+
+            for m in machines:
+                if m.get("apagada") or m.get("estado") in ("SIN TRABAJO CARGADO", "APAGADA"):
+                    continue
+
+                machine_id = m.get("id")
+
+                # --- Bandas (SIN NÚMEROS EN SALIDA) ---
+                oee_b  = band(m.get("oee"), 55, 75)
+                disp_b = band(m.get("disponibilidad"), 70, 90)
+                rend_b = band(m.get("rendimiento"), 75, 92)
+                cal_b  = band(m.get("calidad"), 95, 99)
+
+                tm_str = str(m.get("tiempoMuerto") or "00:00:00")
+                tm_b = tm_band(tm_str)
+
+                try:
+                    ar = float(m.get("avanceReal") or 0)
+                except Exception:
+                    ar = 0.0
+                try:
+                    at = float(m.get("avanceTeorico") or 0)
+                except Exception:
+                    at = 0.0
+
+                # si real está claramente abajo del teórico => atrasado
+                avance_rel = "atrasado" if (ar + 5) < at else "en línea"
+
+                with CACHE_LOCK:
+                    last = (DATA_CACHE.get("ai", {}).get(machine_id, {}) or {}).get("text", "")
+
+                system_prompt = (
+                    "Eres un asistente industrial para una planta que fabrica cajas de cartón corrugado. "
+                    "Las máquinas corren 'corridas' (trabajos) de números de parte. "
+                    "OEE = disponibilidad × rendimiento × calidad. "
+                    "Tiempo muerto (TM) es paro acumulado. "
+                    "Avance real vs avance teórico indica si vamos atrasados. "
+                    "Responde SIEMPRE en español. "
+                    "Devuelve 1 línea tipo ticker (máx 160 caracteres). "
+                    "No inventes fallas específicas, refacciones, mantenimiento, materiales ni áreas. "
+                    "Da una observación y una acción operativa general para el operador."
+                )
+
+
+                seed = random.randint(1, 9999)
+                user_prompt = (
+                    f"Variante {seed}. "
+                    f"Máquina: {m.get('nombre')}. "
+                    f"Estado: {m.get('estado')}. "
+                    f"Condición: OEE {oee_b}, Disp {disp_b}, Rend {rend_b}, Cal {cal_b}, TM {tm_b}, Avance {avance_rel}. "
+                    f"Último ticker: '{last}'. No repitas exactamente ese texto. "
+                    "Genera un ticker con observación + acción inmediata. Sin números. Sin inventar causas."
+                )
+
+                messages = [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ]
+
+                text = ""
+                real_model = None
+                provider = None
+
+                try:
+                    text, real_model, provider = chat(messages)
+                except Exception as e:
+                    log.warning(f"AI call err: {e}")
+
+                text = (text or "").strip()
+                log.info(f"AI RAW | machine={machine_id} | raw='{text[:200]}'")
+
+                chosen = text
+
+                # --- Fallback local SOLO si realmente vino vacío ---
+                if not chosen:
+                    if tm_b == "alto":
+                        chosen = "Tiempo muerto alto; retomar flujo y evitar pausas para estabilizar la operación."
+                    elif avance_rel == "atrasado":
+                        chosen = "Avance atrasado; ajustar ritmo y mantener continuidad para acercarse al plan."
+                    elif cal_b == "bajo":
+                        chosen = "Calidad en riesgo; reforzar verificación y mantener el proceso estable."
+                    elif rend_b == "bajo":
+                        chosen = "Ritmo bajo; sostener velocidad y evitar microparos para mejorar el desempeño."
+                    else:
+                        chosen = "Operación estable; mantener ritmo y disciplina para sostener el desempeño."
+
+                # Limpieza: 1 línea, sin dígitos
+                chosen = " ".join(chosen.split())
+                chosen = re.sub(r"\d", "", chosen).strip()
+
+                # Recorte sin cortar palabra
+                if len(chosen) > MAX_LEN:
+                    chosen = chosen[:MAX_LEN].rsplit(" ", 1)[0].rstrip(".,;:- ") + "..."
+
+                with CACHE_LOCK:
+                    DATA_CACHE["ai"][machine_id] = {
+                        "text": chosen,
+                        "ts": datetime.now().isoformat(),
+                        "model": real_model,
+                        "provider": provider
+                    }
+
+                log.info(
+                    f"AI | machine={machine_id} | provider={provider} | "
+                    f"model={real_model} | text='{chosen}'"
+                )
+
+            time.sleep(interval)
+
+        except Exception as e:
+            log.warning(f"AI loop err: {e}")
+            time.sleep(10)
+
+
+
+def start_ai_loop():
+    log.info("Iniciando loop de IA (opcional)...")
+    t = threading.Thread(target=ai_loop, daemon=True)
+    t.start()
+
+
+
 # =========================
 # MEDIA + TICKER HELPERS
 # =========================
@@ -772,6 +935,20 @@ def maquina(machine_id):
 def api_data():
     with CACHE_LOCK:
         return jsonify(DATA_CACHE["machines"])
+
+@app.route("/api/ai/machine/<int:machine_id>")
+def api_ai_machine(machine_id):
+    if not _ai_enabled():
+        return jsonify({"enabled": False, "text": ""})
+
+    with CACHE_LOCK:
+        payload = DATA_CACHE.get("ai", {}).get(machine_id)
+
+    if not payload:
+        return jsonify({"enabled": True, "text": "IA: sin mensaje aún..."})
+
+    return jsonify({"enabled": True, **payload})
+
 
 
 @app.route("/api/machine/<int:machine_id>")
@@ -982,5 +1159,6 @@ def infobox_admin_save_ticker():
 
 if __name__ == "__main__":
     start_background_updater()
+    start_ai_loop()
     app.run(host="0.0.0.0", port=8083, debug=False)
 

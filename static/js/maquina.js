@@ -1,3 +1,6 @@
+let __lastAiText = "";   // fuera de la función (arriba del todo en tu JS)
+let __lastAiTs = "";     // opcional: para cambios por timestamp
+
 async function loadStatus() {
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
@@ -72,3 +75,70 @@ loadMachineData();
 loadStatus();
 setInterval(loadMachineData, 3000);
 setInterval(loadStatus, 2000);
+
+async function loadAiTicker() {
+  try {
+    const res = await fetch(`/api/ai/machine/${machineId}`, { cache: "no-store" });
+    const data = await res.json();
+
+    const wrap = document.getElementById("aiTickerWrap");
+    const textEl = document.getElementById("aiTickerText");
+    if (!wrap || !textEl) return;
+
+    if (!data.enabled) {
+      wrap.style.display = "none";
+      return;
+    }
+    wrap.style.display = "flex";
+
+    const txt = (data.text || "").trim();
+    const ts = (data.ts || "").trim(); // si tu API lo manda
+    const nextText = txt ? txt : "IA: sin mensaje aún...";
+
+    // ✅ Si NO cambió el texto (y opcionalmente tampoco el ts), NO reinicies
+    if (nextText === __lastAiText && ts === __lastAiTs) {
+      return;
+    }
+
+    __lastAiText = nextText;
+    __lastAiTs = ts;
+
+    textEl.textContent = nextText;
+
+    // Espera un frame para medir bien
+    requestAnimationFrame(() => {
+      const viewport = wrap.querySelector(".ai-ticker-viewport");
+      if (!viewport) return;
+
+      const vw = viewport.clientWidth;
+      const tw = textEl.scrollWidth;
+
+      const start = vw;
+      const end = -tw - 220; // buffer extra para que salga completo
+
+      const pxPerSec = 80;
+      const durationRaw = (vw + tw) / pxPerSec;
+
+      const minSec = 18;
+      const maxSec = 70;
+      const durationSec = Math.min(maxSec, Math.max(minSec, durationRaw));
+
+      textEl.style.setProperty("--start", start + "px");
+      textEl.style.setProperty("--end", end + "px");
+      textEl.style.animationDuration = durationSec + "s";
+
+      // ✅ Reiniciar solo cuando cambia mensaje
+      textEl.classList.remove("ai-animate");
+      void textEl.offsetWidth;
+      textEl.classList.add("ai-animate");
+    });
+
+  } catch (e) {
+    const wrap = document.getElementById("aiTickerWrap");
+    if (wrap) wrap.style.display = "none";
+  }
+}
+
+// carga inicial + refresco cada 10s (no cada 3s)
+loadAiTicker();
+setInterval(loadAiTicker, 10000);
