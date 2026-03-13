@@ -1,90 +1,276 @@
-/* =========================================================
-   🔧 ESTILOS GENERALES
-========================================================= */
 body {
   background: #000;
   color: #D9B300;
   font-family: 'Arial Black', sans-serif;
   margin: 0;
   overflow: hidden;
+  padding-bottom: 85px;
 }
 
-/* TÍTULO PRINCIPAL */
-h1, #machine-name {
-  font-size: 3.2vw;
-  margin-top: 0.5vw;
-  margin-bottom: 0.8vw;
-  text-align: center;
+h1 {
+  font-size: 2.2vw;
+  margin: 0;
   line-height: 1;
+  text-align: center;
 }
 
-/* CARD PRINCIPAL */
-.card {
+.title-row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.sys-dot{
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.sys-dot.verde{ background: #4bf053; }
+.sys-dot.amarillo{ background: #f9a825; }
+.sys-dot.rojo{ background: #c62828; }
+.sys-dot.gris{ background: #607d8b; }
+
+.card {
   border: 3px solid #D9B300;
   border-radius: 20px;
-  margin: 2vw;
-  padding: 2vw;
+  margin: 0.8vw;
+  padding: 0.8vw;
   box-shadow: 0 0 30px #D9B30055;
   background: #111;
   position: relative;
-}
-
-/* GRID PRINCIPAL */
-.main-layout {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 3vw;
-}
-
-/* =========================================================
-   🔶 PANEL IZQUIERDO
-========================================================= */
-.left-panel {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 2vw;
+  gap: 0.8vw;
+  min-height: calc(100vh - 135px);
 }
 
-.data-block .label {
-  font-size: 2vw;
+.estado {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: #00FF00;
+  color: #000;
+  padding: 10px 18px;
+  font-size: 1.7vw;
+  font-weight: bold;
+  border-radius: 0 18px 0 18px;
+  z-index: 2;
+}
+.estado.parada {
+  background: #FF0000;
+  color: #fff;
+}
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  gap: 0.8vw;
+  min-height: 62vh;
+}
+
+.panel {
+  border: 2px solid rgba(217,179,0,0.35);
+  border-radius: 18px;
+  background: rgba(255,255,255,0.02);
+  overflow: hidden;
+}
+
+.panel-header {
+  font-size: 1.7vw;
+  font-weight: bold;
+  text-align: center;
+  padding: 0.45vw 0;
+  color: #fff;
+  text-transform: uppercase;
+}
+
+.panel-header-red {
+  background: linear-gradient(180deg, #ff1e1e, #b50000);
+}
+
+.panel-header-green {
+  background: linear-gradient(180deg, #28d400, #198A00);
+}
+
+.panel-body {
+  padding: 0.8vw 1vw;
+  box-sizing: border-box;
+  height: calc(100% - 3vw);
+}
+
+.info-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55vw;
+}
+
+.compact-grid {
+  margin-top: 0.3vw;
+}
+
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1vw;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  padding-bottom: 0.25vw;
+}
+
+.info-label {
+  font-size: 1vw;
   color: #D9B300;
 }
 
-.data-block .value {
-  font-size: 5vw;
+.info-value {
+  font-size: 2.2vw;
+  color: #fff;
+  font-weight: bold;
+  text-align: right;
+  line-height: 1;
+}
+
+.info-value.small {
+  font-size: 1.5vw;
+}
+
+.subsection-title {
+  margin-top: 0.8vw;
+  margin-bottom: 0.5vw;
+  font-size: 1vw;
+  color: #D9B300;
+  letter-spacing: 0.08em;
+}
+
+.right-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8vw;
+}
+
+.hero-kpi {
+  display: grid;
+  grid-template-columns: 28% 72%;
+  gap: 0.8vw;
+  align-items: center;
+}
+
+.hero-gauge-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hero-chart {
+  width: 10vw;
+  height: 10vw;
+  min-width: 135px;
+  min-height: 135px;
+  transform: rotate(-90deg);
+}
+
+.hero-bg {
+  fill: none;
+  stroke: #333;
+  stroke-width: 3.5;
+}
+
+.hero-progress {
+  fill: none;
+  stroke: #D9B300;
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.8s ease, stroke 0.3s ease;
+}
+
+.hero-percentage {
+  fill: #fff;
+  font-size: 0.42em;
+  font-weight: bold;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  transform: rotate(90deg);
+  transform-origin: center;
+}
+
+.hero-label {
+  font-size: 1.1vw;
+  color: #D9B300;
+}
+
+.hero-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6vw;
+}
+
+.hero-title {
+  font-size: 1.8vw;
+  color: #D9B300;
+  font-weight: bold;
+}
+
+.hero-metrics {
+  display: flex;
+  justify-content: space-between;
+  gap: 1vw;
+}
+
+.hero-metric-label {
+  font-size: 0.9vw;
+  color: #ddd;
+}
+
+.hero-metric-value {
+  font-size: 2.2vw;
   color: #fff;
   font-weight: bold;
 }
 
-/* =========================================================
-   🔶 PANEL DERECHO
-========================================================= */
-.right-panel {
-  flex: 1.2;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+.hero-target {
+  color: #D9B300;
 }
 
-/* BARRAS DE PROGRESO */
+.hero-bar-bg {
+  height: 0.9vw;
+  background: #222;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.hero-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: #D9B300;
+  transition: width 0.8s ease;
+}
+
+.progress-panel {
+  border: 2px solid rgba(217,179,0,0.25);
+  border-radius: 16px;
+  padding: 0.8vw;
+}
+
 .progress-item {
-  margin-bottom: 1.5vw;
+  margin-bottom: 0.8vw;
+}
+
+.progress-item:last-child {
+  margin-bottom: 0;
 }
 
 .progress-label {
-  font-size: 1.5vw;
-  margin-bottom: 0.5vw;
+  font-size: 1.15vw;
+  margin-bottom: 0.25vw;
+  color: #D9B300;
 }
 
 .progress-container {
   background: #222;
   border-radius: 10px;
-  height: 1.5vw;
+  height: 0.95vw;
   overflow: hidden;
 }
 
@@ -102,170 +288,46 @@ h1, #machine-name {
   transition: width 1s;
 }
 
-/* =========================================================
-   🔵 OEE + KPIs
-========================================================= */
-.oee-kpi-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 2vw;
-  gap: 3vw;
+/* KPI bottom */
+.kpis-bottom {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.8vw;
+  min-height: 16vh;
 }
 
-/* OEE CIRCULAR */
-.circle-container {
+.kpi-card {
+  border: 2px solid rgba(217,179,0,0.35);
+  border-radius: 16px;
+  background: rgba(255,255,255,0.02);
+  padding: 0.8vw 1vw;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  transform: scale(1.25);
-  transform-origin: center;
-  margin-left: 1vw;
+  min-height: 130px;
 }
 
-.circular-chart {
-  width: 230px;
-  height: 230px;
-  transform: rotate(-90deg);
-}
-
-.circle-bg {
-  fill: none;
-  stroke: #333;
-  stroke-width: 3.5;
-}
-
-.circle {
-  fill: none;
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke: #D9B300;
-  transition: stroke-dasharray 1s ease-out, stroke 0.3s ease-in-out;
-}
-
-/* VALOR CENTRAL DEL OEE */
-.percentage {
-  fill: #ffffff;
-  font-size: 0.4em;
-  font-weight: bold;
-  text-anchor: middle;
-  dominant-baseline: middle;
-  transform: rotate(90deg);
-  transform-origin: center;
-  filter: drop-shadow(0 0 6px #000);
-}
-
-/* TEXTO DEBAJO DEL OEE */
-.circle-label {
+.kpi-title {
+  font-size: 1.1vw;
   color: #D9B300;
-  font-size: 2vw;
+  margin-bottom: 0.4vw;
+}
+
+.kpi-big {
+  font-size: 2.6vw;
   font-weight: bold;
-  margin-top: 0.6vw;
-  text-shadow: 0 0 6px #000;
-}
-
-/* =========================================================
-   🔶 KPIs: DISPONIBILIDAD, RENDIMIENTO, CALIDAD
-========================================================= */
-
-.kpi-values {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1.4vw;
-  text-align: left;
-}
-
-/* BLOQUE INDIVIDUAL */
-.kpi-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-/* TÍTULO DEL KPI (igual que la columna izquierda) */
-.kpi-label {
-  font-size: 2vw;
-  font-weight: bold;
-  color: #D9B300;
-  margin-bottom: 0.3vw;
-}
-
-/* VALOR DEL KPI */
-.kpi-value {
-  font-size: 3.4vw;
-  font-weight: bold;
-  color: #ffffff;
-  text-shadow: 0 0 6px #000;
+  color: #fff;
   line-height: 1;
 }
 
-/* =========================================================
-   🔴 ESTADO (CORRIENDO / PARADA)
-========================================================= */
-.estado {
-  position: absolute;
-  top: 0;
-  right: 0;
-  background: #00FF00;
-  color: #000;
-  padding: 10px 20px;
-  font-size: 2vw;
-  font-weight: bold;
-  border-radius: 0 20px 0 20px;
-}
-
-.estado.parada {
-  background: #FF0000;
-  color: #fff;
-}
-
-/* =========================================================
-   📱 RESPONSIVE
-========================================================= */
-@media (max-width: 1000px) {
-  h1 {
-    font-size: 8vw;
-  }
-  .data-block .value {
-    font-size: 8vw;
-  }
-}
-
-#card { position: relative; }
-
-.title-row{
-  display: flex;
-  align-items: center;
-  justify-content: center; /* para que quede centrado con el título */
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.sys-dot{
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  opacity: 0.95;
-  box-shadow: 0 0 0 2px rgba(0,0,0,0.35);
-}
-
-.sys-dot.verde{ background: #4bf053; }
-.sys-dot.amarillo{ background: #f9a825; }
-.sys-dot.rojo{ background: #c62828; }
-.sys-dot.gris{ background: #607d8b; }
-
-
-/* =========================================================
-   🤖 TICKER IA (OPCIONAL)
-========================================================= */
+/* Ticker */
 .ai-ticker-wrap{
   position: fixed;
   left: 12px;
   right: 12px;
   bottom: 12px;
-  height: 50px;
+  height: 52px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -278,10 +340,10 @@ h1, #machine-name {
 }
 
 .ai-ticker-badge{
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 900;
-  letter-spacing: 0.18em;
-  padding: 8px 12px;
+  letter-spacing: 0.12em;
+  padding: 8px 14px;
   border-radius: 12px;
   color: #000;
   background: #D9B300;
@@ -301,7 +363,6 @@ h1, #machine-name {
   white-space: nowrap;
   font-size: 18px;
   color: #fff;
-  text-shadow: 0 0 10px rgba(217,179,0,0.12);
   will-change: transform;
   transform: translateX(0);
 }
@@ -315,86 +376,4 @@ h1, #machine-name {
 @keyframes ai-ticker-move{
   from { transform: translateX(var(--start)); }
   to   { transform: translateX(var(--end)); }
-}
-
-
-/* =========================
-   AJUSTE DE ESPACIO GENERAL
-   ========================= */
-
-/* Reserva espacio para el ticker fijo */
-body{
-  padding-bottom: 100px; /* 50px ticker + 12px bottom + margen */
-}
-
-/* Quita doble espacio arriba: el H1 ya no mete márgenes enormes */
-h1, #machine-name{
-  margin-top: 0;
-  margin-bottom: 0;
-  font-size: 3.0vw; /* un toque más compacto */
-}
-
-/* Reduce separación entre título y card */
-.title-row{
-  margin: 6px 0 6px 0;  /* antes solo bottom:10px */
-  gap: 10px;
-}
-
-/* Card más “aprovechadora” de pantalla */
-.card{
-  margin: 1vw;         /* antes 2vw */
-  padding: 1.4vw;      /* antes 2vw */
-  border-radius: 18px; /* opcional: un poco más compacto */
-}
-
-/* Reduce un poquito el gap interno para que no se vea todo tan “separado” */
-.main-layout{
-  gap: 2vw;            /* antes 3vw */
-}
-
-/* Panel izquierdo: menos separación vertical */
-.left-panel{
-  gap: 1.4vw;          /* antes 2vw */
-}
-
-/* Barras: menos espacio abajo */
-.progress-item{
-  margin-bottom: 1.0vw; /* antes 1.5vw */
-}
-
-/* OEE row: menos margen arriba */
-.oee-kpi-row{
-  margin-top: 1.2vw;    /* antes 2vw */
-}
-
-/* Ticker un poco más delgado para que no estorbe */
-.ai-ticker-wrap{
-  height: 42px;         /* antes 50px */
-  bottom: 10px;         /* antes 12px */
-  padding: 0 12px;      /* antes 14px */
-  border-radius: 14px;  /* un poquito más compacto */
-}
-
-.ai-ticker-text{
-  font-size: 16px;      /* antes 18px */
-}
-
-
-.ai-ticker-wrap{
-  height: 70px;          /* antes 42-50 */
-  bottom: 14px;
-  padding: 0 18px;
-  border-width: 3px;
-  box-shadow: 0 0 25px rgba(217,179,0,0.25);
-}
-
-.ai-ticker-badge{
-  font-size: 18px;       /* antes 14 */
-  padding: 10px 16px;
-  border-radius: 14px;
-}
-
-.ai-ticker-text{
-  font-size: 22px;       /* antes 16-18 */
-  font-weight: 600;
 }

@@ -6,108 +6,176 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}">
 </head>
 <body>
-  <div class="title-row">
+
+<div class="title-row">
   <h1>{{ machine.nombre }}</h1>
-  <span class="sys-dot" id="sysDot" title="STATUS: ..."></span>
-  </div>
+  <span class="sys-dot" id="sysDot"></span>
+</div>
 
+<div class="card">
+  <div id="estado" class="estado">--</div>
 
-  <div class="card" id="card">
-    <div class="estado" id="estado"></div>
-    <div class="main-layout">
-      <!-- Panel Izquierdo -->
-      <div class="left-panel">
+  <div class="main-grid">
 
-        <!-- 🔸 NUEVO BLOQUE -->
-        <div class="data-block">
-          <span class="label">Hora Inicio Turno:</span>
-          <span class="value" id="horaInicio">00:00:00</span>
+    <!-- IZQUIERDA: CORRIDA + TURNO -->
+    <section class="panel panel-corrida">
+      <div class="panel-header panel-header-red">Datos produccion</div>
+      <div class="panel-body">
+        <div class="subsection-title">CORRIDA ACTUAL</div>
+        <div class="info-grid">
+          <div class="info-row">
+            <span class="info-label">Parte Actual</span>
+            <span class="info-value" id="partActual">--</span>
+          </div>
+
+          <div class="info-row">
+            <span class="info-label">Cantidad Corrida</span>
+            <span class="info-value" id="cantidad">0</span>
+          </div>
+
+          <div class="info-row">
+            <span class="info-label">Vel Promedio Corrida</span>
+            <span class="info-value" id="velocidadPromedioCorrida">0</span>
+          </div>
+
+          <div class="info-row">
+            <span class="info-label">Velocidad Objetivo</span>
+            <span class="info-value" id="velocidadObjetivo">0</span>
+          </div>
         </div>
 
-        <div class="data-block">
-          <span class="label">Cantidad Fabricada:</span>
-          <span class="value" id="cantidad">0</span>
-        </div>
+        <div class="subsection-title">RESUMEN DEL TURNO</div>
 
-        <div class="data-block">
-          <span class="label">Velocidad Piezas/Hora:</span>
-          <span class="value" id="velocidad">0</span>
-        </div>
+        
 
-        <div class="data-block">
-          <span class="label">Tiempo Muerto:</span>
-          <span class="value" id="tiempoMuerto">00:00:00</span>
-        </div>
+          <div class="info-row">
+            <span class="info-label">Cantidad Turno</span>
+            <span class="info-value" id="cantidadTurno">0</span>
+          </div>
+
+          <div class="info-row">
+            <span class="info-label">Tiempo Muerto</span>
+            <span class="info-value" id="tiempoMuerto">00:00:00</span>
+          </div>
+        
 
       </div>
-      <!-- Panel Derecho -->
-      <div class="right-panel">
-        <div class="progress-item">
-          <div class="progress-label">Avance Corrida actual: <span id="avanceRealLabel">0</span>%</div>
-          <div class="progress-container"><div class="progress-real" id="avanceReal"></div></div>
-        </div>
+    </section>
 
-        <div class="progress-item">
-          <div class="progress-label">Avance Teórico: <span id="avanceTeoricoLabel">0</span>%</div>
-          <div class="progress-container"><div class="progress-teorico" id="avanceTeorico"></div></div>
-        </div>
+    <!-- DERECHA: DESEMPEÑO -->
+    <section class="panel panel-turno">
+      <div class="panel-header panel-header-green">DESEMPEÑO VS OBJETIVO</div>
+      <div class="panel-body right-layout">
 
-        <div class="progress-item">
-          <div class="progress-label">Avance Real Turno: <span id="avanceTurnoLabel">0</span>%</div>
-          <div class="progress-container"><div class="progress-real" id="avanceTurno"></div></div>
-        </div>
-
-        <!-- 🔵 OEE a la izquierda / KPIs a la derecha -->
-        <div class="oee-kpi-row">
-          <div class="circle-container">
-            <svg viewBox="0 0 36 36" class="circular-chart">
-              <path class="circle-bg"
-                    d="M18 2.0845
-                       a 15.9155 15.9155 0 0 1 0 31.831
-                       a 15.9155 15.9155 0 0 1 0 -31.831"/>
-              <path class="circle"
-                    stroke-dasharray="0, 100"
-                    d="M18 2.0845
-                       a 15.9155 15.9155 0 0 1 0 31.831
-                       a 15.9155 15.9155 0 0 1 0 -31.831"/>
-              <text x="18" y="20.35" class="percentage" id="oeeValue">0%</text>
+        <div class="hero-kpi">
+          <div class="hero-gauge-wrap">
+            <svg viewBox="0 0 36 36" class="hero-chart">
+              <path class="hero-bg"
+                d="M18 2.0845
+                   a 15.9155 15.9155 0 0 1 0 31.831
+                   a 15.9155 15.9155 0 0 1 0 -31.831"/>
+              <path class="hero-progress"
+                id="heroProgress"
+                stroke-dasharray="0,100"
+                d="M18 2.0845
+                   a 15.9155 15.9155 0 0 1 0 31.831
+                   a 15.9155 15.9155 0 0 1 0 -31.831"/>
+              <text x="18" y="20" class="hero-percentage" id="cumplimientoValue">0%</text>
             </svg>
-            <div class="circle-label">OEE</div>
+            <div class="hero-label">Cumplimiento</div>
           </div>
 
-          <div class="kpi-values">
-            <div class="kpi-block">
-              <div class="kpi-label">Disponibilidad:</div>
-              <div class="kpi-value" id="disponibilidad">0%</div>
+          <div class="hero-details">
+            <div class="hero-title">Promedio Corrida vs Objetivo</div>
+
+            <div class="hero-metrics">
+              <div class="hero-metric">
+                <span class="hero-metric-label">Promedio</span>
+                <span class="hero-metric-value" id="velPromCard">0</span>
+              </div>
+
+              <div class="hero-metric">
+                <span class="hero-metric-label">Objetivo</span>
+                <span class="hero-metric-value hero-target" id="velObjetivoCard">0</span>
+              </div>
             </div>
 
-            <div class="kpi-block">
-              <div class="kpi-label">Rendimiento:</div>
-              <div class="kpi-value" id="rendimiento">0%</div>
-            </div>
-
-            <div class="kpi-block">
-              <div class="kpi-label">Calidad:</div>
-              <div class="kpi-value" id="calidad">0%</div>
+            <div class="hero-bar-bg">
+              <div class="hero-bar-fill" id="cumplimientoBar"></div>
             </div>
           </div>
         </div>
+
+        <div class="progress-panel">
+          <div class="progress-item">
+            <div class="progress-label">
+              Avance Corrida actual: <span id="avanceRealLabel">0</span>%
+            </div>
+            <div class="progress-container">
+              <div class="progress-real" id="avanceReal"></div>
+            </div>
+          </div>
+
+          <div class="progress-item">
+            <div class="progress-label">
+              Avance Teórico: <span id="avanceTeoricoLabel">0</span>%
+            </div>
+            <div class="progress-container">
+              <div class="progress-teorico" id="avanceTeorico"></div>
+            </div>
+          </div>
+
+          <div class="progress-item">
+            <div class="progress-label">
+              Avance Real Turno: <span id="avanceTurnoLabel">0</span>%
+            </div>
+            <div class="progress-container">
+              <div class="progress-real" id="avanceTurno"></div>
+            </div>
+          </div>
+        </div>
+
       </div>
+    </section>
+
+  </div>
+
+  <!-- KPIS ABAJO -->
+  <div class="kpis-bottom">
+    <div class="kpi-card">
+      <div class="kpi-title">OEE</div>
+      <div class="kpi-big" id="oeeValue">0%</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-title">Disponibilidad</div>
+      <div class="kpi-big" id="disponibilidad">0%</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-title">Rendimiento</div>
+      <div class="kpi-big" id="rendimiento">0%</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-title">Calidad</div>
+      <div class="kpi-big" id="calidad">0%</div>
     </div>
   </div>
 
-    <!-- ✅ Ticker IA (opcional) -->
-  <div class="ai-ticker-wrap" id="aiTickerWrap" style="display:none;">
-    <div class="ai-ticker-badge">IA</div>
-    <div class="ai-ticker-viewport">
-      <div class="ai-ticker-text" id="aiTickerText">Cargando IA...</div>
-    </div>
-  </div>
+</div>
 
-  <script>
-    const machineId = {{ machine.id | tojson }};
-  </script>
-  <script src="{{ url_for('static', filename='js/maquina.js') }}"></script>
+<div class="ai-ticker-wrap" id="aiTickerWrap" style="display:none">
+  <div class="ai-ticker-badge">IA</div>
+  <div class="ai-ticker-viewport">
+    <div class="ai-ticker-text" id="aiTickerText">Cargando IA...</div>
+  </div>
+</div>
+
+<script>
+  const machineId = {{ machine.id | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/maquina.js') }}"></script>
+
 </body>
 </html>
-
