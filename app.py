@@ -23,6 +23,7 @@ import json
 import shutil
 import logging
 import threading
+import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from logging.handlers import TimedRotatingFileHandler
 
@@ -109,6 +110,25 @@ TARGETS_STATE = {}   # {machine_id: last_idCorridaActual}
 UPDATE_INTERVAL_SEC = 4
 MACHINE_LIST_REFRESH_SEC = 60
 MAX_WORKERS = 8
+
+# IP pública del servidor (se obtiene una vez y se cachea)
+_PUBLIC_IP = None
+_PUBLIC_IP_LOCK = threading.Lock()
+
+def get_public_ip():
+    global _PUBLIC_IP
+    with _PUBLIC_IP_LOCK:
+        if _PUBLIC_IP is None:
+            try:
+                r = requests.get("https://api.ipify.org", timeout=5)
+                _PUBLIC_IP = r.text.strip()
+            except Exception:
+                try:
+                    r = requests.get("https://ifconfig.me/ip", timeout=5)
+                    _PUBLIC_IP = r.text.strip()
+                except Exception:
+                    _PUBLIC_IP = "desconocida"
+        return _PUBLIC_IP
 
 
 
@@ -1892,7 +1912,8 @@ def api_status():
         "worker_errors_last10": errors_last10,
         "last_update_latency_ms": last_latency_ms,
         "last_sql_ms": last_sql_ms,
-        "last_update_iso": DATA_CACHE.get("last_update")
+        "last_update_iso": DATA_CACHE.get("last_update"),
+        "public_ip": get_public_ip()
     })
 
 

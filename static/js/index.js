@@ -11,8 +11,19 @@ async function loadStatus() {
     const cls = (s.semaforo || "GRIS").toLowerCase();
     dot.className = "sys-dot " + cls;
 
-    // Solo tooltip, nada de texto
-    dot.title = `${s.semaforo} · cache ${s.cache_age_seconds}s · ${s.last_update_latency_ms}ms · ${s.reason || ""}`;
+    // Tooltip con cache, latencia e IP pública
+    const ip = s.public_ip || "desconocida";
+    dot.title = `${s.semaforo} · cache ${s.cache_age_seconds}s · ${s.last_update_latency_ms}ms · ${s.reason || ""} · (${ip})`;
+
+    // Mostrar IP pública junto al punto
+    let ipLabel = document.getElementById("sysIp");
+    if (!ipLabel) {
+      ipLabel = document.createElement("span");
+      ipLabel.id = "sysIp";
+      ipLabel.style.cssText = "font-size:0.72rem;color:#888;margin-left:6px;font-family:monospace;";
+      dot.parentNode.appendChild(ipLabel);
+    }
+    ipLabel.textContent = `(${ip})`;
   } catch {
     const dot = document.getElementById("sysDot");
     if (dot) {
