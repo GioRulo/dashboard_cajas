@@ -2094,5 +2094,5 @@ def infobox_admin_save_ticker():
 if __name__ == "__main__":
     start_background_updater()
     start_ai_loop()
-    app.run(host="0.0.0.0", port=8083, debug=False)
+    app.run(host="0.0.0.0", port=5000, debug=False)
 
