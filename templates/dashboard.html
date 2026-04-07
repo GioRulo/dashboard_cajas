@@ -21,7 +21,7 @@
   <div class="links">
     {% for m in machines %}
       <div class="link-card">
-        <a href="/mach{{ loop.index }}">Máquina {{ loop.index }} - {{ m.nombre }}</a>
+        <a href="{{ url_for('maquina', machine_id=m.id) }}">Máquina {{ loop.index }} - {{ m.nombre }}</a>
       </div>
     {% endfor %}
   </div>

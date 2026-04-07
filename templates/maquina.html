@@ -8,168 +8,133 @@
 <body>
 
 <div class="title-row">
-  <h1>{{ machine.nombre }}</h1>
+  <span class="line-label">{{ machine.nombre }}</span>
   <span class="sys-dot" id="sysDot"></span>
+  <div id="estado" class="estado">--</div>
 </div>
 
-<div class="card">
-  <div id="estado" class="estado">--</div>
+<div class="main-container">
+  <div class="kpi-grid-large">
+    <div class="kpi-card-large">
+      <div class="kpi-title-large">OEE</div>
+      <div class="kpi-value-large" id="oeeValue">0%</div>
+    </div>
+    <div class="kpi-card-large">
+      <div class="kpi-title-large">Disponibilidad</div>
+      <div class="kpi-value-large" id="disponibilidad">0%</div>
+    </div>
+    <div class="kpi-card-large">
+      <div class="kpi-title-large">Eficiencia</div>
+      <div class="kpi-value-large" id="rendimiento">0%</div>
+    </div>
+    <div class="kpi-card-large">
+      <div class="kpi-title-large">Calidad</div>
+      <div class="kpi-value-large" id="calidad">0%</div>
+    </div>
+  </div>
 
-  <div class="main-grid">
-
-    <!-- IZQUIERDA: CORRIDA + TURNO -->
-    <section class="panel panel-corrida">
-      <div class="panel-header panel-header-red">Datos produccion</div>
-      <div class="panel-body">
-        <div class="subsection-title">CORRIDA ACTUAL</div>
-        <div class="info-grid">
-          <div class="info-row">
-            <span class="info-label">Parte Actual</span>
-            <span class="info-value" id="partActual">--</span>
+  <div class="main-grid-4col">
+    <section class="panel-large">
+      <div class="panel-title">CUMPLIMIENTO VELOCIDAD</div>
+      <div class="panel-content">
+        <div class="cumplimiento-top">
+          <div class="cumplimiento-display">
+            <div id="cumplimientoValue" class="cumplimiento-percentage">0%</div>
           </div>
-
-          <div class="info-row">
-            <span class="info-label">Cantidad Corrida</span>
-            <span class="info-value" id="cantidad">0</span>
-          </div>
-
-          <div class="info-row">
-            <span class="info-label">Vel Promedio Corrida</span>
-            <span class="info-value" id="velocidadPromedioCorrida">0</span>
-          </div>
-
-          <div class="info-row">
-            <span class="info-label">Velocidad Objetivo</span>
-            <span class="info-value" id="velocidadObjetivo">0</span>
+          <div class="cumplimiento-details">
+            <div class="detail-item">
+              <span class="detail-label">Promedio</span>
+              <span class="detail-value promedio" id="velPromCard">0</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Objetivo</span>
+              <span class="detail-value golden" id="velObjetivoCard">0</span>
+            </div>
           </div>
         </div>
+        <div class="cumplimiento-bar">
+          <div class="bar-fill" id="cumplimientoBar"></div>
+        </div>
+      </div>
+    </section>
 
-        <div class="subsection-title">RESUMEN DEL TURNO</div>
-
-        
-
-          <div class="info-row">
-            <span class="info-label">Cantidad Turno</span>
-            <span class="info-value" id="cantidadTurno">0</span>
+    <section class="panel-large">
+      <div class="panel-title">PRODUCCIÓN</div>
+      <div class="panel-content">
+        <div class="big-metric">
+          <div class="metric-value" id="partActual">--</div>
+          <div class="metric-label">Parte actual</div>
+        </div>
+        <div class="separator"></div>
+        <div class="info-items">
+          <div class="info-item">
+            <span class="info-label">Piezas producidas</span>
+            <span class="info-value" id="cantidad">0/0</span>
           </div>
-
-          <div class="info-row">
-            <span class="info-label">Tiempo Muerto</span>
+          <div class="info-item">
+            <span class="info-label">Tiempo muerto</span>
             <span class="info-value" id="tiempoMuerto">00:00:00</span>
           </div>
-        
-
+        </div>
       </div>
     </section>
 
-    <!-- DERECHA: DESEMPEÑO -->
-    <section class="panel panel-turno">
-      <div class="panel-header panel-header-green">DESEMPEÑO VS OBJETIVO</div>
-      <div class="panel-body right-layout">
-
-        <div class="hero-kpi">
-          <div class="hero-gauge-wrap">
-            <svg viewBox="0 0 36 36" class="hero-chart">
-              <path class="hero-bg"
-                d="M18 2.0845
-                   a 15.9155 15.9155 0 0 1 0 31.831
-                   a 15.9155 15.9155 0 0 1 0 -31.831"/>
-              <path class="hero-progress"
-                id="heroProgress"
-                stroke-dasharray="0,100"
-                d="M18 2.0845
-                   a 15.9155 15.9155 0 0 1 0 31.831
-                   a 15.9155 15.9155 0 0 1 0 -31.831"/>
-              <text x="18" y="20" class="hero-percentage" id="cumplimientoValue">0%</text>
-            </svg>
-            <div class="hero-label">Cumplimiento</div>
+    <section class="panel-large">
+      <div class="panel-title">MICROPAROS</div>
+      <div class="panel-content">
+        <div class="micro-comparison">
+          <div class="micro-box">
+            <div class="micro-label">Actual</div>
+            <div class="micro-big-value" id="microparosActual">0</div>
+            <div class="micro-time" id="tiempoMicroparosActual">00:00:00</div>
           </div>
-
-          <div class="hero-details">
-            <div class="hero-title">Promedio Corrida vs Objetivo</div>
-
-            <div class="hero-metrics">
-              <div class="hero-metric">
-                <span class="hero-metric-label">Promedio</span>
-                <span class="hero-metric-value" id="velPromCard">0</span>
-              </div>
-
-              <div class="hero-metric">
-                <span class="hero-metric-label">Objetivo</span>
-                <span class="hero-metric-value hero-target" id="velObjetivoCard">0</span>
-              </div>
-            </div>
-
-            <div class="hero-bar-bg">
-              <div class="hero-bar-fill" id="cumplimientoBar"></div>
-            </div>
+          <div class="micro-vs">VS</div>
+          <div class="micro-box">
+            <div class="micro-label">Meta</div>
+            <div class="micro-big-value" id="microparosBenchmark">0</div>
+            <div class="micro-time" id="tiempoMicroparosBenchmark">00:00:00</div>
           </div>
         </div>
-
-        <div class="progress-panel">
-          <div class="progress-item">
-            <div class="progress-label">
-              Avance Corrida actual: <span id="avanceRealLabel">0</span>%
-            </div>
-            <div class="progress-container">
-              <div class="progress-real" id="avanceReal"></div>
-            </div>
+        <div class="separator sep-small"></div>
+        <div class="micro-delta-info">
+          <div class="delta-item">
+            <span id="microparosDelta" class="delta-status">Igual a la meta</span>
           </div>
-
-          <div class="progress-item">
-            <div class="progress-label">
-              Avance Teórico: <span id="avanceTeoricoLabel">0</span>%
-            </div>
-            <div class="progress-container">
-              <div class="progress-teorico" id="avanceTeorico"></div>
-            </div>
-          </div>
-
-          <div class="progress-item">
-            <div class="progress-label">
-              Avance Real Turno: <span id="avanceTurnoLabel">0</span>%
-            </div>
-            <div class="progress-container">
-              <div class="progress-real" id="avanceTurno"></div>
-            </div>
+          <div class="delta-item">
+            <span id="tiempoMicroparosDelta" class="delta-status">Igual a la meta</span>
           </div>
         </div>
-
       </div>
     </section>
 
+    <section class="panel-large">
+      <div class="panel-title">PAROS/HORA</div>
+      <div class="panel-content">
+        <div class="paros-display">
+          <div class="paro-box">
+            <div class="paro-big-value" id="parosPorHoraActual">0.00</div>
+            <div class="paro-label">Actual</div>
+          </div>
+          <div class="paro-divider"></div>
+          <div class="paro-box">
+            <div class="paro-big-value golden" id="parosPorHoraBenchmark">0.00</div>
+            <div class="paro-label">Meta</div>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <!-- KPIS ABAJO -->
-  <div class="kpis-bottom">
-    <div class="kpi-card">
-      <div class="kpi-title">OEE</div>
-      <div class="kpi-big" id="oeeValue">0%</div>
+  {% if ai_enabled %}
+  <section class="panel-large ai-panel">
+    <div class="panel-title">IA SUPERVISOR</div>
+    <div class="panel-content">
+      <div class="ai-ticker-viewport" id="aiTickerWrap">
+        <div class="ai-ticker-text" id="aiTickerText">Cargando sugerencias...</div>
+      </div>
     </div>
-
-    <div class="kpi-card">
-      <div class="kpi-title">Disponibilidad</div>
-      <div class="kpi-big" id="disponibilidad">0%</div>
-    </div>
-
-    <div class="kpi-card">
-      <div class="kpi-title">Rendimiento</div>
-      <div class="kpi-big" id="rendimiento">0%</div>
-    </div>
-
-    <div class="kpi-card">
-      <div class="kpi-title">Calidad</div>
-      <div class="kpi-big" id="calidad">0%</div>
-    </div>
-  </div>
-
-</div>
-
-<div class="ai-ticker-wrap" id="aiTickerWrap" style="display:none">
-  <div class="ai-ticker-badge">IA</div>
-  <div class="ai-ticker-viewport">
-    <div class="ai-ticker-text" id="aiTickerText">Cargando IA...</div>
-  </div>
+  </section>
+  {% endif %}
 </div>
 
 <script>

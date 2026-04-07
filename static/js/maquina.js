@@ -52,47 +52,21 @@ async function loadMachineData() {
       cumplimientoValue.textContent = `${cumplimiento.toFixed(1)}%`;
     }
 
-    const heroProgress = document.getElementById("heroProgress");
-    if (heroProgress) {
-      heroProgress.style.strokeDasharray = `${cumplimientoCap}, 120`;
-    }
-
     const cumplimientoBar = document.getElementById("cumplimientoBar");
     if (cumplimientoBar) {
       cumplimientoBar.style.width = `${Math.min(cumplimientoCap, 100)}%`;
     }
 
-    // Colores según cumplimiento
-    let cumplimientoColor = "#D9B300";
-    if (cumplimiento < 90) {
-      cumplimientoColor = "#FF3B30";
-    } else if (cumplimiento < 100) {
-      cumplimientoColor = "#D9B300";
-    } else {
-      cumplimientoColor = "#00FF66";
-    }
+    const level = cumplimiento <= 85 ? "low" : cumplimiento <= 95 ? "medium" : "high";
+    const colorMap = {
+      low: "#FF3B30",
+      medium: "#FF9F0A",
+      high: "#00FF66"
+    };
+    const cumplimientoColor = colorMap[level] || "#D9B300";
 
-    if (heroProgress) {
-      heroProgress.style.stroke = cumplimientoColor;
-    }
     if (cumplimientoBar) {
       cumplimientoBar.style.background = cumplimientoColor;
-    }
-
-    // =========================
-    // HERO METRICS
-    // =========================
-    const velocidadEl = document.getElementById("velocidad");
-    if (velocidadEl) velocidadEl.textContent = m.velocidadPiezasPorHora || "0";
-
-    const velocidadPromedioCorridaEl = document.getElementById("velocidadPromedioCorrida");
-    if (velocidadPromedioCorridaEl) {
-      velocidadPromedioCorridaEl.textContent = m.velocidadPromedioCorrida || "0";
-    }
-
-    const velocidadObjetivoEl = document.getElementById("velocidadObjetivo");
-    if (velocidadObjetivoEl) {
-      velocidadObjetivoEl.textContent = m.velocidadObjetivo || "0";
     }
 
     // =========================
@@ -102,18 +76,14 @@ async function loadMachineData() {
     if (partActualEl) partActualEl.textContent = m.partActual || "--";
 
     const cantidadEl = document.getElementById("cantidad");
-    if (cantidadEl) cantidadEl.textContent = m.cantidad || "0";
+    if (cantidadEl) {
+      const cantidadCorrida = m.cantidad || "0";
+      const cantidadPedido = m.cantidadPedido || "0";
+      cantidadEl.textContent = `${cantidadCorrida}/${cantidadPedido}`;
+    }
 
     const cantidadTurnoEl = document.getElementById("cantidadTurno");
     if (cantidadTurnoEl) cantidadTurnoEl.textContent = m.cantidadTurno || "0";
-
-    const horaInicioEl = document.getElementById("horaInicio");
-    if (horaInicioEl) horaInicioEl.textContent = m.horaInicio || "00:00:00";
-
-    const velocidadActualCardEl = document.getElementById("velocidadActualCard");
-    if (velocidadActualCardEl) {
-      velocidadActualCardEl.textContent = m.velocidadPiezasPorHora || "0";
-    }
 
     const velPromCardEl = document.getElementById("velPromCard");
     if (velPromCardEl) {
@@ -125,36 +95,67 @@ async function loadMachineData() {
       velObjetivoCardEl.textContent = m.velocidadObjetivo || "0";
     }
 
-    const muestrasObjetivoEl = document.getElementById("muestrasObjetivo");
-    if (muestrasObjetivoEl) {
-      muestrasObjetivoEl.textContent = m.muestrasObjetivo ?? 0;
+    const levelClasses = ["low", "medium", "high"];
+    if (cumplimientoValue) {
+      levelClasses.forEach((c) => cumplimientoValue.classList.remove(c));
+      cumplimientoValue.classList.add(level);
     }
-
-    const criterioObjetivoEl = document.getElementById("criterioObjetivo");
-    if (criterioObjetivoEl) {
-      criterioObjetivoEl.textContent = m.criterioObjetivo || "N/A";
+    if (velPromCardEl) {
+      levelClasses.forEach((c) => velPromCardEl.classList.remove(c));
+      velPromCardEl.classList.add(level);
+    }
+    if (velObjetivoCardEl) {
+      levelClasses.forEach((c) => velObjetivoCardEl.classList.remove(c));
     }
 
     // =========================
-    // AVANCES
+    // MICROPAROS ACTUAL vs BENCHMARK
     // =========================
-    const avanceRealLabel = document.getElementById("avanceRealLabel");
-    if (avanceRealLabel) avanceRealLabel.textContent = m.avanceReal ?? 0;
+    const microparosActualEl = document.getElementById("microparosActual");
+    const microparosBenchmarkEl = document.getElementById("microparosBenchmark");
+    const microparosDeltaEl = document.getElementById("microparosDelta");
+    const parosPorHoraActualEl = document.getElementById("parosPorHoraActual");
+    const parosPorHoraBenchmarkEl = document.getElementById("parosPorHoraBenchmark");
 
-    const avanceRealBar = document.getElementById("avanceReal");
-    if (avanceRealBar) avanceRealBar.style.width = `${m.avanceReal ?? 0}%`;
+    const tiempoMicroActualEl = document.getElementById("tiempoMicroparosActual");
+    const tiempoMicroBenchmarkEl = document.getElementById("tiempoMicroparosBenchmark");
+    const tiempoMicroDeltaEl = document.getElementById("tiempoMicroparosDelta");
 
-    const avanceTeoricoLabel = document.getElementById("avanceTeoricoLabel");
-    if (avanceTeoricoLabel) avanceTeoricoLabel.textContent = m.avanceTeorico ?? 0;
+    const actualMicro = Number(m.microparosActual ?? 0);
+    const benchMicro = Number(m.microparosBenchmark ?? 0);
+    const deltaMicro = Number(m.microparosDelta ?? (actualMicro - benchMicro));
+    const deltaMicroText = deltaMicro < 0
+      ? `${Math.abs(deltaMicro)} menos que meta`
+      : deltaMicro > 0
+        ? `${deltaMicro} más que meta`
+        : "Igual a la meta";
 
-    const avanceTeoricoBar = document.getElementById("avanceTeorico");
-    if (avanceTeoricoBar) avanceTeoricoBar.style.width = `${m.avanceTeorico ?? 0}%`;
+    const actualTiempo = m.tiempoMicroparosActual || "00:00:00";
+    const benchTiempo = m.tiempoMicroparosBenchmark || "00:00:00";
+    const tiempoDeltaSeg = Number(m.tiempoMicroparosDeltaSeg ?? 0);
+    const tiempoDeltaTexto = tiempoDeltaSeg < 0
+      ? `${m.tiempoMicroparosDelta} menos que meta`
+      : tiempoDeltaSeg > 0
+        ? `${m.tiempoMicroparosDelta} más que meta`
+        : "Igual a la meta";
 
-    const avanceTurnoLabel = document.getElementById("avanceTurnoLabel");
-    if (avanceTurnoLabel) avanceTurnoLabel.textContent = m.avanceRealTurno ?? 0;
+    if (microparosActualEl) microparosActualEl.textContent = actualMicro;
+    if (microparosBenchmarkEl) microparosBenchmarkEl.textContent = benchMicro;
+    if (parosPorHoraActualEl) parosPorHoraActualEl.textContent = (Number(m.parosPorHoraActual ?? 0)).toFixed(2);
+    if (parosPorHoraBenchmarkEl) parosPorHoraBenchmarkEl.textContent = (Number(m.parosPorHoraBenchmark ?? 0)).toFixed(2);
+    if (microparosDeltaEl) {
+      microparosDeltaEl.textContent = deltaMicroText;
+      microparosDeltaEl.className = "delta-status";
+      microparosDeltaEl.classList.add(deltaMicro > 0 ? "positive" : deltaMicro < 0 ? "negative" : "");
+    }
 
-    const avanceTurnoBar = document.getElementById("avanceTurno");
-    if (avanceTurnoBar) avanceTurnoBar.style.width = `${m.avanceRealTurno ?? 0}%`;
+    if (tiempoMicroActualEl) tiempoMicroActualEl.textContent = actualTiempo;
+    if (tiempoMicroBenchmarkEl) tiempoMicroBenchmarkEl.textContent = benchTiempo;
+    if (tiempoMicroDeltaEl) {
+      tiempoMicroDeltaEl.textContent = tiempoDeltaTexto;
+      tiempoMicroDeltaEl.className = "delta-status";
+      tiempoMicroDeltaEl.classList.add(tiempoDeltaSeg > 0 ? "positive" : tiempoDeltaSeg < 0 ? "negative" : "");
+    }
 
     // =========================
     // TIEMPO MUERTO

@@ -92,6 +92,7 @@ DATA_CACHE = {
     "mini": {"maquinas": []},
     "ai": {},
     "targets": {},            # {machine_id: {...}}
+    "microbench": {},         # {machine_id: {...}}
     "last_update": None,
     "last_update_ts": None,
     "last_latency_ms": None,
@@ -215,6 +216,7 @@ AgregadoTurno AS (
         ON HC.idHTurno = TA.idTurno
     GROUP BY TA.idMaquina
 )
+
 SELECT
     BM.idMaquina,
     BM.ip,
@@ -237,10 +239,14 @@ SELECT
     ISNULL(CA.idCorridaActual, 0) AS idCorridaActual,
     ISNULL(CA.idTrabajoActual, 0) AS idTrabajoActual,
     ISNULL(CA.idOperacionActual, '') AS idOperacionActual,
+    ISNULL(CA.partActual, '') AS partActual,
     CA.corridaInicioActual AS corridaInicioActual,
 
     ISNULL(CA.cantidadPedido, 0) AS cantidadPedido,
-    ISNULL(CA.corridaFabricado, 0) AS corridaFabricado
+    ISNULL(CA.corridaFabricado, 0) AS corridaFabricado,
+
+    ISNULL(MPA.microparosActual, 0) AS microparosActual,
+    ISNULL(MPA.tiempoMicroparosActualSeg, 0) AS tiempoMicroparosActualSeg
 
 FROM BaseMaquinas BM
 LEFT JOIN TurnoActivo TA ON TA.idMaquina = BM.idMaquina
@@ -260,13 +266,27 @@ OUTER APPLY (
         HC.idOperacion AS idOperacionActual,
         HC.fechaInicio AS corridaInicioActual,
         HC.cantidadPedido,
-        HC.cantidadFabricado AS corridaFabricado
+        HC.cantidadFabricado AS corridaFabricado,
+        T.part AS partActual
     FROM Produccion.HistorialCorridas HC
+    LEFT JOIN Produccion.Trabajos T
+        ON HC.idTrabajo = T.idTrabajo
     WHERE HC.idHTurno = TA.idTurno
       AND HC.fechaFin IS NULL
       AND HC.fechaInicio >= DATEADD(DAY, -3, GETDATE())
     ORDER BY HC.idCorrida DESC
 ) CA
+
+OUTER APPLY (
+    SELECT
+        COUNT(*) AS microparosActual,
+        ISNULL(SUM(DATEDIFF(SECOND, 0, ISNULL(TM.tiempoMuerto, '00:00:00'))), 0) AS tiempoMicroparosActualSeg
+    FROM Produccion.TiemposMuertos TM
+    INNER JOIN Administracion.ParosXMaquina PxM
+        ON TM.idParoXMaquina = PxM.id
+    WHERE TM.idCorrida = CA.idCorridaActual
+      AND PxM.nombreParo = 'Producción'
+) MPA
 
 ORDER BY BM.nombre;
 """
@@ -287,6 +307,7 @@ CorridaActual AS (
         HC.idOperacion,
         HC.fechaInicio,
         HC.idHTurno,
+        HC.pzaGolpe,
         M.idMaquina,
         M.nombre AS nombreMaquina,
         CAST(ISNULL(M.velocidadMax, 0) AS float) AS velocidadMax
@@ -309,6 +330,7 @@ ActualConParte AS (
         CA.idMaquina,
         CA.nombreMaquina,
         CA.velocidadMax,
+        CA.pzaGolpe,
         T.part,
         CASE
             WHEN CA.idOperacion IS NOT NULL AND CHARINDEX('-', CA.idOperacion) > 0
@@ -320,7 +342,7 @@ ActualConParte AS (
         ON CA.idTrabajo = T.idTrabajo
 ),
 
-HistoricoTop20 AS (
+HistoricoValido AS (
     SELECT
         A.idCorrida AS idCorridaActual,
         A.idTrabajo AS idTrabajoActual,
@@ -330,49 +352,34 @@ HistoricoTop20 AS (
         A.idOperacion,
         A.operacionBase,
         A.velocidadMax,
-        H.idCorrida AS idCorridaHistorica,
-        CAST(H.velocidadCorrida AS float) AS velProm
+        A.pzaGolpe,
+        HC.idCorrida AS idCorridaHistorica,
+        CAST(
+            (HC.cantidadFabricado * 3600.0) /
+            NULLIF(DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin), 0)
+        AS decimal(18,2)) AS velProm
     FROM ActualConParte A
-    OUTER APPLY (
-        SELECT TOP 20
-            HC.idCorrida,
-            HC.idOperacion,
-            HC.idTrabajo,
-            HC.fechaInicio,
-            HC.fechaFin,
-            HC.idTurnoXMaquina,
-            CAST(
-                (HC.cantidadFabricado * 3600.0) /
-                NULLIF(DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin), 0)
-            AS decimal(18,2)) AS velocidadCorrida
-        FROM Produccion.HistorialCorridas HC
-        WHERE HC.idTrabajo IN (
+    INNER JOIN Produccion.HistorialCorridas HC
+        ON HC.idTrabajo IN (
             SELECT T2.idTrabajo
             FROM Produccion.Trabajos T2
             WHERE T2.part = A.part
         )
-          AND HC.fechaFin IS NOT NULL
-          AND (
-                CASE
-                    WHEN HC.idOperacion IS NOT NULL AND CHARINDEX('-', HC.idOperacion) > 0
-                        THEN RIGHT(HC.idOperacion, CHARINDEX('-', REVERSE(HC.idOperacion)) - 1)
-                    ELSE HC.idOperacion
-                END
-              ) = A.operacionBase
-          AND HC.cantidadFabricado >= (HC.cantidadPedido * 0.30)
-          AND DATEDIFF(MINUTE, HC.fechaInicio, HC.fechaFin) >= 10
-          AND DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin) > 0
-        ORDER BY velocidadCorrida DESC
-    ) H
-    LEFT JOIN Administracion.TurnosXMaquina TxM
-        ON H.idTurnoXMaquina = TxM.id
+    INNER JOIN Administracion.TurnosXMaquina TxM
+        ON HC.idTurnoXMaquina = TxM.id
        AND TxM.idMaquina = A.idMaquina
-    WHERE H.idCorrida IS NULL
-       OR (
-            TxM.idMaquina = A.idMaquina
-        AND H.velocidadCorrida IS NOT NULL
-        AND H.velocidadCorrida > 0
-       )
+    WHERE HC.fechaFin IS NOT NULL
+      AND HC.idCorrida <> A.idCorrida
+      AND (
+            CASE
+                WHEN HC.idOperacion IS NOT NULL AND CHARINDEX('-', HC.idOperacion) > 0
+                    THEN RIGHT(HC.idOperacion, CHARINDEX('-', REVERSE(HC.idOperacion)) - 1)
+                ELSE HC.idOperacion
+            END
+          ) = A.operacionBase
+      AND HC.cantidadFabricado >= (HC.cantidadPedido * 0.30)
+      AND DATEDIFF(MINUTE, HC.fechaInicio, HC.fechaFin) >= 10
+      AND DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin) > 0
 ),
 
 Stats AS (
@@ -410,6 +417,204 @@ Stats AS (
             PARTITION BY idCorridaActual, idMaquina, part, operacionBase
         ) AS p90
 
+    FROM HistoricoValido
+)
+
+SELECT DISTINCT
+    idMaquina,
+    nombreMaquina,
+    idCorridaActual,
+    idTrabajoActual,
+    part,
+    idOperacion,
+    operacionBase,
+    muestras,
+    CAST(ISNULL(promedio, 0) AS decimal(18,2)) AS promedio,
+    CAST(ISNULL(p50, 0) AS decimal(18,2)) AS p50,
+    CAST(ISNULL(p75, 0) AS decimal(18,2)) AS p75,
+    CAST(ISNULL(p80, 0) AS decimal(18,2)) AS p80,
+    CAST(ISNULL(p90, 0) AS decimal(18,2)) AS p90,
+    CAST(velocidadMax AS decimal(18,2)) AS velocidadMax,
+
+    CAST(
+        CASE
+        WHEN muestras >= 10 THEN
+            CASE WHEN p90 > (velocidadMax * ISNULL(pzaGolpe, 1))
+                THEN (velocidadMax * ISNULL(pzaGolpe, 1))
+                ELSE p90 END
+
+        WHEN muestras >= 5 THEN
+            CASE WHEN p80 > (velocidadMax * ISNULL(pzaGolpe, 1))
+                THEN (velocidadMax * ISNULL(pzaGolpe, 1))
+                ELSE p80 END
+
+        WHEN muestras >= 3 THEN
+            CASE WHEN p75 > (velocidadMax * ISNULL(pzaGolpe, 1))
+                THEN (velocidadMax * ISNULL(pzaGolpe, 1))
+                ELSE p75 END
+
+        WHEN muestras >= 1 THEN
+            CASE WHEN promedio > (velocidadMax * ISNULL(pzaGolpe, 1))
+                THEN (velocidadMax * ISNULL(pzaGolpe, 1))
+                ELSE promedio END
+
+        ELSE ((velocidadMax * ISNULL(pzaGolpe, 1)) * 0.80)
+    END
+    AS int) AS velocidadObjetivo,
+
+    CASE
+        WHEN muestras >= 10 THEN 'P90_TOP20'
+        WHEN muestras >= 5 THEN 'P80_TOP20'
+        WHEN muestras >= 3 THEN 'P75_TOP20'
+        WHEN muestras >= 1 THEN 'PROMEDIO_TOP20'
+        ELSE 'FALLBACK_80_VELMAX'
+    END AS criterioObjetivo
+
+FROM Stats
+ORDER BY idMaquina;
+"""
+
+TARGET_SPEED_SQL_ONE = r"""
+WITH TurnoActivo AS (
+    SELECT
+        HT.idTurno,
+        HT.idMaquina
+    FROM Produccion.HistorialTurnos HT
+    WHERE HT.fechaFin IS NULL
+),
+
+CorridaActual AS (
+    SELECT
+        HC.idCorrida,
+        HC.idTrabajo,
+        HC.idOperacion,
+        HC.fechaInicio,
+        HC.idHTurno,
+        HC.pzaGolpe,
+        M.idMaquina,
+        M.nombre AS nombreMaquina,
+        CAST(ISNULL(M.velocidadMax, 0) AS float) AS velocidadMax
+    FROM Produccion.HistorialCorridas HC
+    INNER JOIN TurnoActivo TA
+        ON HC.idHTurno = TA.idTurno
+    INNER JOIN Administracion.Maquinas M
+        ON TA.idMaquina = M.idMaquina
+    WHERE HC.fechaFin IS NULL
+      AND HC.fechaInicio >= DATEADD(DAY, -3, GETDATE())
+      AND M.idMaquina = ?
+),
+
+ActualConParte AS (
+    SELECT
+        CA.idCorrida,
+        CA.idTrabajo,
+        CA.idOperacion,
+        CA.fechaInicio,
+        CA.idHTurno,
+        CA.idMaquina,
+        CA.nombreMaquina,
+        CA.velocidadMax,
+        CA.pzaGolpe,
+        T.part,
+        CASE
+            WHEN CA.idOperacion IS NOT NULL AND CHARINDEX('-', CA.idOperacion) > 0
+                THEN RIGHT(CA.idOperacion, CHARINDEX('-', REVERSE(CA.idOperacion)) - 1)
+            ELSE CA.idOperacion
+        END AS operacionBase
+    FROM CorridaActual CA
+    INNER JOIN Produccion.Trabajos T
+        ON CA.idTrabajo = T.idTrabajo
+),
+
+HistoricoBase AS (
+    SELECT
+        A.idCorrida AS idCorridaActual,
+        A.idTrabajo AS idTrabajoActual,
+        A.idMaquina,
+        A.nombreMaquina,
+        A.part,
+        A.idOperacion,
+        A.operacionBase,
+        A.velocidadMax,
+        A.pzaGolpe,
+        HC.idCorrida AS idCorridaHistorica,
+        CAST(
+            (HC.cantidadFabricado * 3600.0) /
+            NULLIF(DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin), 0)
+        AS decimal(18,2)) AS velProm,
+        ROW_NUMBER() OVER (
+            PARTITION BY A.idCorrida, A.idMaquina, A.part, A.operacionBase
+            ORDER BY
+                CAST(
+                    (HC.cantidadFabricado * 3600.0) /
+                    NULLIF(DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin), 0)
+                AS decimal(18,2)) DESC
+        ) AS rn
+    FROM ActualConParte A
+    INNER JOIN Produccion.HistorialCorridas HC
+        ON HC.idTrabajo IN (
+            SELECT T2.idTrabajo
+            FROM Produccion.Trabajos T2
+            WHERE T2.part = A.part
+        )
+    INNER JOIN Administracion.TurnosXMaquina TxM
+        ON HC.idTurnoXMaquina = TxM.id
+       AND TxM.idMaquina = A.idMaquina
+    WHERE HC.fechaFin IS NOT NULL
+      AND HC.idCorrida <> A.idCorrida
+      AND (
+            CASE
+                WHEN HC.idOperacion IS NOT NULL AND CHARINDEX('-', HC.idOperacion) > 0
+                    THEN RIGHT(HC.idOperacion, CHARINDEX('-', REVERSE(HC.idOperacion)) - 1)
+                ELSE HC.idOperacion
+            END
+          ) = A.operacionBase
+      AND HC.cantidadFabricado >= (HC.cantidadPedido * 0.30)
+      AND DATEDIFF(MINUTE, HC.fechaInicio, HC.fechaFin) >= 10
+      AND DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin) > 0
+),
+
+HistoricoTop20 AS (
+    SELECT *
+    FROM HistoricoBase
+    WHERE rn <= 20
+),
+
+Stats AS (
+    SELECT
+        idCorridaActual,
+        idTrabajoActual,
+        idMaquina,
+        nombreMaquina,
+        part,
+        idOperacion,
+        operacionBase,
+        velocidadMax,
+        pzaGolpe,
+
+        COUNT(velProm) OVER (
+            PARTITION BY idCorridaActual, idMaquina, part, operacionBase
+        ) AS muestras,
+
+        AVG(velProm) OVER (
+            PARTITION BY idCorridaActual, idMaquina, part, operacionBase
+        ) AS promedio,
+
+        PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY velProm) OVER (
+            PARTITION BY idCorridaActual, idMaquina, part, operacionBase
+        ) AS p50,
+
+        PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY velProm) OVER (
+            PARTITION BY idCorridaActual, idMaquina, part, operacionBase
+        ) AS p75,
+
+        PERCENTILE_CONT(0.80) WITHIN GROUP (ORDER BY velProm) OVER (
+            PARTITION BY idCorridaActual, idMaquina, part, operacionBase
+        ) AS p80,
+
+        PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY velProm) OVER (
+            PARTITION BY idCorridaActual, idMaquina, part, operacionBase
+        ) AS p90
     FROM HistoricoTop20
 )
 
@@ -432,14 +637,26 @@ SELECT DISTINCT
     CAST(
         CASE
             WHEN muestras >= 10 THEN
-                CASE WHEN p90 > velocidadMax THEN velocidadMax ELSE p90 END
+                CASE WHEN p90 > (velocidadMax * ISNULL(pzaGolpe, 1))
+                    THEN (velocidadMax * ISNULL(pzaGolpe, 1))
+                    ELSE p90 END
+
             WHEN muestras >= 5 THEN
-                CASE WHEN p80 > velocidadMax THEN velocidadMax ELSE p80 END
+                CASE WHEN p80 > (velocidadMax * ISNULL(pzaGolpe, 1))
+                    THEN (velocidadMax * ISNULL(pzaGolpe, 1))
+                    ELSE p80 END
+
             WHEN muestras >= 3 THEN
-                CASE WHEN p75 > velocidadMax THEN velocidadMax ELSE p75 END
+                CASE WHEN p75 > (velocidadMax * ISNULL(pzaGolpe, 1))
+                    THEN (velocidadMax * ISNULL(pzaGolpe, 1))
+                    ELSE p75 END
+
             WHEN muestras >= 1 THEN
-                CASE WHEN promedio > velocidadMax THEN velocidadMax ELSE promedio END
-            ELSE (velocidadMax * 0.80)
+                CASE WHEN promedio > (velocidadMax * ISNULL(pzaGolpe, 1))
+                    THEN (velocidadMax * ISNULL(pzaGolpe, 1))
+                    ELSE promedio END
+
+            ELSE ((velocidadMax * ISNULL(pzaGolpe, 1)) * 0.80)
         END
     AS int) AS velocidadObjetivo,
 
@@ -451,11 +668,10 @@ SELECT DISTINCT
         ELSE 'FALLBACK_80_VELMAX'
     END AS criterioObjetivo
 
-FROM Stats
-ORDER BY idMaquina;
+FROM Stats;
 """
 
-TARGET_SPEED_SQL_ONE = r"""
+MICROPAROS_BENCHMARK_SQL_ONE = r"""
 WITH TurnoActivo AS (
     SELECT
         HT.idTurno,
@@ -505,139 +721,129 @@ ActualConParte AS (
         ON CA.idTrabajo = T.idTrabajo
 ),
 
-HistoricoTop20 AS (
+HistoricoValido AS (
     SELECT
         A.idCorrida AS idCorridaActual,
-        A.idTrabajo AS idTrabajoActual,
         A.idMaquina,
-        A.nombreMaquina,
         A.part,
-        A.idOperacion,
         A.operacionBase,
         A.velocidadMax,
-        H.idCorrida AS idCorridaHistorica,
-        CAST(H.velocidadCorrida AS float) AS velProm
+        HC.idCorrida AS idCorridaHistorica,
+        CAST(
+            (HC.cantidadFabricado * 3600.0) /
+            NULLIF(DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin), 0)
+        AS decimal(18,2)) AS velocidadCorrida
     FROM ActualConParte A
-    OUTER APPLY (
-        SELECT TOP 20
-            HC.idCorrida,
-            HC.idOperacion,
-            HC.idTrabajo,
-            HC.fechaInicio,
-            HC.fechaFin,
-            HC.idTurnoXMaquina,
-            CAST(
-                (HC.cantidadFabricado * 3600.0) /
-                NULLIF(DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin), 0)
-            AS decimal(18,2)) AS velocidadCorrida
-        FROM Produccion.HistorialCorridas HC
-        WHERE HC.idTrabajo IN (
+    INNER JOIN Produccion.HistorialCorridas HC
+        ON HC.idTrabajo IN (
             SELECT T2.idTrabajo
             FROM Produccion.Trabajos T2
             WHERE T2.part = A.part
         )
-          AND HC.fechaFin IS NOT NULL
-          AND (
-                CASE
-                    WHEN HC.idOperacion IS NOT NULL AND CHARINDEX('-', HC.idOperacion) > 0
-                        THEN RIGHT(HC.idOperacion, CHARINDEX('-', REVERSE(HC.idOperacion)) - 1)
-                    ELSE HC.idOperacion
-                END
-              ) = A.operacionBase
-          AND HC.cantidadFabricado >= (HC.cantidadPedido * 0.30)
-          AND DATEDIFF(MINUTE, HC.fechaInicio, HC.fechaFin) >= 10
-          AND DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin) > 0
-        ORDER BY velocidadCorrida DESC
-    ) H
-    LEFT JOIN Administracion.TurnosXMaquina TxM
-        ON H.idTurnoXMaquina = TxM.id
+    INNER JOIN Administracion.TurnosXMaquina TxM
+        ON HC.idTurnoXMaquina = TxM.id
        AND TxM.idMaquina = A.idMaquina
-    WHERE H.idCorrida IS NULL
-       OR (
-            TxM.idMaquina = A.idMaquina
-        AND H.velocidadCorrida IS NOT NULL
-        AND H.velocidadCorrida > 0
-       )
+    WHERE HC.fechaFin IS NOT NULL
+      AND HC.idCorrida <> A.idCorrida
+      AND (
+            CASE
+                WHEN HC.idOperacion IS NOT NULL AND CHARINDEX('-', HC.idOperacion) > 0
+                    THEN RIGHT(HC.idOperacion, CHARINDEX('-', REVERSE(HC.idOperacion)) - 1)
+                ELSE HC.idOperacion
+            END
+          ) = A.operacionBase
+      AND HC.cantidadFabricado >= (HC.cantidadPedido * 0.30)
+      AND DATEDIFF(MINUTE, HC.fechaInicio, HC.fechaFin) >= 10
+      AND DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin) > 0
 ),
 
 Stats AS (
     SELECT
-        idCorridaActual,
-        idTrabajoActual,
-        idMaquina,
-        nombreMaquina,
-        part,
-        idOperacion,
-        operacionBase,
-        velocidadMax,
-
-        COUNT(velProm) OVER (
+        HV.*,
+        COUNT(velocidadCorrida) OVER (
             PARTITION BY idCorridaActual, idMaquina, part, operacionBase
         ) AS muestras,
 
-        AVG(velProm) OVER (
+        AVG(velocidadCorrida) OVER (
             PARTITION BY idCorridaActual, idMaquina, part, operacionBase
         ) AS promedio,
 
-        PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY velProm) OVER (
-            PARTITION BY idCorridaActual, idMaquina, part, operacionBase
-        ) AS p50,
-
-        PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY velProm) OVER (
+        PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY velocidadCorrida) OVER (
             PARTITION BY idCorridaActual, idMaquina, part, operacionBase
         ) AS p75,
 
-        PERCENTILE_CONT(0.80) WITHIN GROUP (ORDER BY velProm) OVER (
+        PERCENTILE_CONT(0.80) WITHIN GROUP (ORDER BY velocidadCorrida) OVER (
             PARTITION BY idCorridaActual, idMaquina, part, operacionBase
         ) AS p80,
 
-        PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY velProm) OVER (
+        PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY velocidadCorrida) OVER (
             PARTITION BY idCorridaActual, idMaquina, part, operacionBase
         ) AS p90
+    FROM HistoricoValido HV
+),
 
-    FROM HistoricoTop20
+ConObjetivo AS (
+    SELECT DISTINCT
+        idCorridaActual,
+        idMaquina,
+        part,
+        operacionBase,
+        idCorridaHistorica,
+        velocidadCorrida,
+        CAST(
+            CASE
+                WHEN muestras >= 10 THEN CASE WHEN p90 > velocidadMax THEN velocidadMax ELSE p90 END
+                WHEN muestras >= 5 THEN CASE WHEN p80 > velocidadMax THEN velocidadMax ELSE p80 END
+                WHEN muestras >= 3 THEN CASE WHEN p75 > velocidadMax THEN velocidadMax ELSE p75 END
+                WHEN muestras >= 1 THEN CASE WHEN promedio > velocidadMax THEN velocidadMax ELSE promedio END
+                ELSE (velocidadMax * 0.80)
+            END
+        AS float) AS velocidadObjetivo
+    FROM Stats
+),
+
+BenchmarkElegido AS (
+    SELECT TOP 1
+        CO.idCorridaActual,
+        CO.idMaquina,
+        CO.part,
+        CO.operacionBase,
+        CO.idCorridaHistorica AS benchmarkCorridaId,
+        CO.velocidadObjetivo
+    FROM ConObjetivo CO
+    ORDER BY
+        ABS(CO.velocidadCorrida - CO.velocidadObjetivo) ASC,
+        CO.velocidadCorrida DESC,
+        CO.idCorridaHistorica DESC
+),
+
+MicroparosBenchmark AS (
+    SELECT
+        BE.benchmarkCorridaId,
+        COUNT(*) AS microparosBenchmark,
+        SUM(DATEDIFF(SECOND, 0, ISNULL(TM.tiempoMuerto, '00:00:00'))) AS tiempoMicroparosBenchmarkSeg
+    FROM BenchmarkElegido BE
+    LEFT JOIN Produccion.TiemposMuertos TM
+        ON TM.idCorrida = BE.benchmarkCorridaId
+    LEFT JOIN Administracion.ParosXMaquina PxM
+        ON TM.idParoXMaquina = PxM.id
+    WHERE PxM.nombreParo = 'Producción'
+    GROUP BY BE.benchmarkCorridaId
 )
 
-SELECT DISTINCT
-    idMaquina,
-    nombreMaquina,
-    idCorridaActual,
-    idTrabajoActual,
-    part,
-    idOperacion,
-    operacionBase,
-    muestras,
-    CAST(ISNULL(promedio, 0) AS decimal(18,2)) AS promedio,
-    CAST(ISNULL(p50, 0) AS decimal(18,2)) AS p50,
-    CAST(ISNULL(p75, 0) AS decimal(18,2)) AS p75,
-    CAST(ISNULL(p80, 0) AS decimal(18,2)) AS p80,
-    CAST(ISNULL(p90, 0) AS decimal(18,2)) AS p90,
-    CAST(velocidadMax AS decimal(18,2)) AS velocidadMax,
-
-    CAST(
-        CASE
-            WHEN muestras >= 10 THEN
-                CASE WHEN p90 > velocidadMax THEN velocidadMax ELSE p90 END
-            WHEN muestras >= 5 THEN
-                CASE WHEN p80 > velocidadMax THEN velocidadMax ELSE p80 END
-            WHEN muestras >= 3 THEN
-                CASE WHEN p75 > velocidadMax THEN velocidadMax ELSE p75 END
-            WHEN muestras >= 1 THEN
-                CASE WHEN promedio > velocidadMax THEN velocidadMax ELSE promedio END
-            ELSE (velocidadMax * 0.80)
-        END
-    AS int) AS velocidadObjetivo,
-
-    CASE
-        WHEN muestras >= 10 THEN 'P90_TOP20'
-        WHEN muestras >= 5 THEN 'P80_TOP20'
-        WHEN muestras >= 3 THEN 'P75_TOP20'
-        WHEN muestras >= 1 THEN 'PROMEDIO_TOP20'
-        ELSE 'FALLBACK_80_VELMAX'
-    END AS criterioObjetivo
-
-FROM Stats
-ORDER BY idMaquina;
+SELECT
+    A.idCorrida AS idCorridaActual,
+    A.idMaquina,
+    A.part,
+    A.operacionBase,
+    ISNULL(BE.benchmarkCorridaId, 0) AS benchmarkCorridaId,
+    ISNULL(MB.microparosBenchmark, 0) AS microparosBenchmark,
+    ISNULL(MB.tiempoMicroparosBenchmarkSeg, 0) AS tiempoMicroparosBenchmarkSeg
+FROM ActualConParte A
+LEFT JOIN BenchmarkElegido BE
+    ON A.idCorrida = BE.idCorridaActual
+LEFT JOIN MicroparosBenchmark MB
+    ON BE.benchmarkCorridaId = MB.benchmarkCorridaId;
 """
 
 
@@ -694,7 +900,7 @@ def fetch_target_speeds():
             mid = int(d["idMaquina"])
             out[mid] = {
                 "idCorridaActual": int(d["idCorridaActual"]) if d.get("idCorridaActual") is not None else None,
-                "idTrabajoActual": int(d["idTrabajoActual"]) if d.get("idTrabajoActual") is not None else None,
+                "idTrabajoActual": str(d["idTrabajoActual"]) if d.get("idTrabajoActual") is not None else "",
                 "part": d.get("part"),
                 "idOperacion": d.get("idOperacion"),
                 "operacionBase": d.get("operacionBase"),
@@ -725,7 +931,7 @@ def fetch_target_speed_for_machine(machine_id: int):
 
         return {
             "idCorridaActual": int(d["idCorridaActual"]) if d.get("idCorridaActual") is not None else None,
-            "idTrabajoActual": int(d["idTrabajoActual"]) if d.get("idTrabajoActual") is not None else None,
+            "idTrabajoActual": str(d["idTrabajoActual"]) if d.get("idTrabajoActual") is not None else "",
             "part": d.get("part"),
             "idOperacion": d.get("idOperacion"),
             "operacionBase": d.get("operacionBase"),
@@ -737,6 +943,54 @@ def fetch_target_speed_for_machine(machine_id: int):
             "velocidadObjetivo": int(d["velocidadObjetivo"]) if d.get("velocidadObjetivo") is not None else 0,
             "criterioObjetivo": d.get("criterioObjetivo") or "N/A",
         }
+    finally:
+        conn.close()
+
+def fetch_microparos_benchmark_for_machine(machine_id: int):
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(MICROPAROS_BENCHMARK_SQL_ONE, machine_id)
+        cols = [c[0] for c in cur.description]
+        row = cur.fetchone()
+
+        if not row:
+            return None
+
+        d = dict(zip(cols, row))
+
+        return {
+            "idCorridaActual": int(d["idCorridaActual"]) if d.get("idCorridaActual") is not None else 0,
+            "benchmarkCorridaId": int(d["benchmarkCorridaId"]) if d.get("benchmarkCorridaId") is not None else 0,
+            "microparosBenchmark": int(d["microparosBenchmark"]) if d.get("microparosBenchmark") is not None else 0,
+            "tiempoMicroparosBenchmarkSeg": int(d["tiempoMicroparosBenchmarkSeg"]) if d.get("tiempoMicroparosBenchmarkSeg") is not None else 0,
+            "part": d.get("part"),
+            "operacionBase": d.get("operacionBase"),
+        }
+    finally:
+        conn.close()
+
+
+def fetch_corrida_duration_sec(corrida_id: int):
+    if not corrida_id or corrida_id <= 0:
+        return 0
+
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT DATEDIFF(SECOND, fechaInicio, fechaFin) AS duracionSeg "
+            "FROM Produccion.HistorialCorridas "
+            "WHERE idCorrida = ?",
+            corrida_id
+        )
+        row = cur.fetchone()
+        if not row or row[0] is None:
+            return 0
+        duracion = int(row[0])
+        return max(0, duracion)
+    except Exception:
+        return 0
     finally:
         conn.close()
 
@@ -836,7 +1090,7 @@ def calcular_oee_segundos(
 # MAIN MACHINE PREP (NO SQL)
 # =========================
 
-def prepare_machine_data(m, now=None, snap_row=None, target_row=None):
+def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench_row=None):
     if now is None:
         now = datetime.now()
 
@@ -957,14 +1211,17 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None):
     velocidad_objetivo_raw = 0
     criterio_objetivo = "N/A"
     muestras_objetivo = 0
-    part_actual = None
+    part_actual = snap_row.get("partActual")
     operacion_base = None
 
     if target_row:
         velocidad_objetivo_raw = int(target_row.get("velocidadObjetivo") or 0)
         criterio_objetivo = str(target_row.get("criterioObjetivo") or "N/A")
         muestras_objetivo = int(target_row.get("muestras") or 0)
-        part_actual = target_row.get("part")
+
+        if target_row.get("part"):
+            part_actual = target_row.get("part")
+
         operacion_base = target_row.get("operacionBase")
 
     # fallback defensivo extra en Python por si algo raro llega en 0
@@ -977,11 +1234,73 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None):
     if velocidad_objetivo_raw > 0:
         cumplimiento_velocidad = round((float(velocidad_promedio_corrida) / float(velocidad_objetivo_raw)) * 100, 1)
 
-    
+    microparos_actual = int(snap_row.get("microparosActual") or 0)
+    tiempo_microparos_actual_seg = int(snap_row.get("tiempoMicroparosActualSeg") or 0)
+
+    microparos_benchmark = 0
+    tiempo_microparos_benchmark_seg = 0
+    benchmark_corrida_id = 0
+
+    if microbench_row:
+        microparos_benchmark = int(microbench_row.get("microparosBenchmark") or 0)
+        tiempo_microparos_benchmark_seg = int(microbench_row.get("tiempoMicroparosBenchmarkSeg") or 0)
+        benchmark_corrida_id = int(microbench_row.get("benchmarkCorridaId") or 0)
+
+    microparos_restantes = max(0, microparos_benchmark - microparos_actual)
+    microparos_delta = microparos_actual - microparos_benchmark
+
+    tiempo_microparos_restante_seg = max(0, tiempo_microparos_benchmark_seg - tiempo_microparos_actual_seg)
+    tiempo_microparos_delta_seg = tiempo_microparos_actual_seg - tiempo_microparos_benchmark_seg
+
+    if microparos_benchmark <= 0:
+        microparos_estado = "verde" if microparos_actual == 0 else "rojo"
+    else:
+        ratio_micro = microparos_actual / microparos_benchmark
+        if ratio_micro <= 0.7:
+            microparos_estado = "verde"
+        elif ratio_micro <= 1.0:
+            microparos_estado = "amarillo"
+        else:
+            microparos_estado = "rojo"
+
+    if tiempo_microparos_benchmark_seg <= 0:
+        tiempo_microparos_estado = "verde" if tiempo_microparos_actual_seg == 0 else "rojo"
+    else:
+        ratio_tiempo_micro = tiempo_microparos_actual_seg / tiempo_microparos_benchmark_seg
+        if ratio_tiempo_micro <= 0.7:
+            tiempo_microparos_estado = "verde"
+        elif ratio_tiempo_micro <= 1.0:
+            tiempo_microparos_estado = "amarillo"
+        else:
+            tiempo_microparos_estado = "rojo"
+
+    # 7.1) Cálculo de paros por hora (nuevo)
+    paros_por_hora_actual = 0.0
+    paros_por_hora_benchmark = 0.0
+    try:
+        inicio = corrida_inicio_dt
+        minutos_actual = 0.0
+        if inicio is not None:
+            minutos_actual = max(0.0, (now - inicio).total_seconds() / 60.0)
+        if minutos_actual > 0:
+            paros_por_hora_actual = round((microparos_actual / minutos_actual) * 60.0, 2)
+        else:
+            paros_por_hora_actual = 0.0
+
+        benchmark_corrida_duracion_seg = fetch_corrida_duration_sec(benchmark_corrida_id)
+        minutos_corrida_benchmark = max(0.0, benchmark_corrida_duracion_seg / 60.0)
+        if minutos_corrida_benchmark > 0:
+            paros_por_hora_benchmark = round((microparos_benchmark / minutos_corrida_benchmark) * 60.0, 2)
+        else:
+            paros_por_hora_benchmark = 0.0
+    except Exception:
+        paros_por_hora_actual = 0.0
+        paros_por_hora_benchmark = 0.0
+
     # Formatos
         # tomar ids actuales desde snapshot (disparador real)
     id_corrida_actual_snap = int(snap_row.get("idCorridaActual") or 0)
-    id_trabajo_actual_snap = int(snap_row.get("idTrabajoActual") or 0)
+    id_trabajo_actual_snap = str(snap_row.get("idTrabajoActual") or "")
     id_operacion_actual_snap = str(snap_row.get("idOperacionActual") or "")
 
     # Formatos
@@ -1032,6 +1351,30 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None):
         "calidad": oee["Calidad"],
 
         "pzaGolpe": pzaGolpe,
+        "cantidadPedido": f"{int(pedido):,}",
+        "cantidadCorrida": f"{int(corrida_fab):,}",
+
+        "benchmarkCorridaId": benchmark_corrida_id,
+
+        "microparosActual": microparos_actual,
+        "microparosBenchmark": microparos_benchmark,
+        "microparosRestantes": microparos_restantes,
+        "microparosDelta": microparos_delta,
+        "microparosEstado": microparos_estado,
+
+        "parosPorHoraActual": paros_por_hora_actual,
+        "parosPorHoraBenchmark": paros_por_hora_benchmark,
+
+        "tiempoMicroparosActualSeg": tiempo_microparos_actual_seg,
+        "tiempoMicroparosActual": seconds_to_hhmmss(tiempo_microparos_actual_seg),
+        "tiempoMicroparosBenchmarkSeg": tiempo_microparos_benchmark_seg,
+        "tiempoMicroparosBenchmark": seconds_to_hhmmss(tiempo_microparos_benchmark_seg),
+        "tiempoMicroparosRestanteSeg": tiempo_microparos_restante_seg,
+        "tiempoMicroparosRestante": seconds_to_hhmmss(tiempo_microparos_restante_seg),
+        "tiempoMicroparosDeltaSeg": tiempo_microparos_delta_seg,
+        "tiempoMicroparosDelta": seconds_to_hhmmss(abs(tiempo_microparos_delta_seg)),
+        "tiempoMicroparosEstado": tiempo_microparos_estado,
+
         "apagada": False
     }
 
@@ -1104,6 +1447,7 @@ def update_all_data_loop():
             # tomar targets actuales de cache
             with CACHE_LOCK:
                 cached_targets = dict(DATA_CACHE.get("targets", {}))
+                cached_microbench = dict(DATA_CACHE.get("microbench", {}))
 
             # recalcular target SOLO si cambió la corrida actual
             for mid, row in snap.items():
@@ -1114,6 +1458,7 @@ def update_all_data_loop():
                 if current_corrida <= 0:
                     TARGETS_STATE[mid] = 0
                     cached_targets.pop(mid, None)
+                    cached_microbench.pop(mid, None)
                     continue
 
                 # si cambió la corrida, recalcula solo esa máquina
@@ -1125,10 +1470,22 @@ def update_all_data_loop():
                         else:
                             cached_targets.pop(mid, None)
 
-                        TARGETS_STATE[mid] = current_corrida
                         log.info(f"Target recalculado | machine={mid} | corrida={current_corrida}")
                     except Exception as e:
                         errs.append(f"fetch_target_speed_for_machine({mid}): {e}")
+
+                    try:
+                        microbench_row = fetch_microparos_benchmark_for_machine(mid)
+                        if microbench_row:
+                            cached_microbench[mid] = microbench_row
+                        else:
+                            cached_microbench.pop(mid, None)
+
+                        log.info(f"Microbenchmark recalculado | machine={mid} | corrida={current_corrida}")
+                    except Exception as e:
+                        errs.append(f"fetch_microparos_benchmark_for_machine({mid}): {e}")
+
+                    TARGETS_STATE[mid] = current_corrida
 
             results_by_id = {}
 
@@ -1141,7 +1498,8 @@ def update_all_data_loop():
                             m,
                             now,
                             snap.get(m["id"]),
-                            cached_targets.get(m["id"])
+                            cached_targets.get(m["id"]),
+                            cached_microbench.get(m["id"])
                         ): m
                         for m in machines
                     }
@@ -1166,6 +1524,7 @@ def update_all_data_loop():
             mini = {"maquinas": []}
             sql_ms = None
             cached_targets = {}
+            cached_microbench = {}
 
         latency_ms = round((time.time() - start) * 1000, 2)
 
@@ -1173,6 +1532,7 @@ def update_all_data_loop():
             DATA_CACHE["machines"] = results
             DATA_CACHE["mini"] = mini
             DATA_CACHE["targets"] = cached_targets
+            DATA_CACHE["microbench"] = cached_microbench
             DATA_CACHE["last_update"] = datetime.now().isoformat()
             DATA_CACHE["last_update_ts"] = time.time()
             DATA_CACHE["last_latency_ms"] = latency_ms
@@ -1264,15 +1624,17 @@ def ai_loop():
                     last = (DATA_CACHE.get("ai", {}).get(machine_id, {}) or {}).get("text", "")
 
                 system_prompt = (
-                    "Eres un asistente industrial para una planta que fabrica cajas de cartón corrugado. "
-                    "Las máquinas corren 'corridas' (trabajos) de números de parte. "
-                    "OEE = disponibilidad × rendimiento × calidad. "
-                    "Tiempo muerto (TM) es paro acumulado. "
-                    "Avance real vs avance teórico indica si vamos atrasados. "
-                    "Responde SIEMPRE en español. "
-                    "Devuelve 1 línea tipo ticker (máx 160 caracteres). "
+                    "Eres un supervisor industrial de piso en una planta que fabrica cajas de cartón corrugado "
+                    "en máquinas flexográficas y de conversión. "
+                    "Hablas como supervisor de producción con lenguaje claro, directo y simple para operadores. "
+                    "Tu mensaje debe ayudar al operador a reaccionar y corregir el rumbo de la corrida. "
+                    "No hables como analista, consultor ni gerente. "
+                    "No uses tecnicismos innecesarios. "
                     "No inventes fallas específicas, refacciones, mantenimiento, materiales ni áreas. "
-                    "Da una observación y una acción operativa general para el operador."
+                    "No menciones números exactos. "
+                    "Da una observación breve y una acción inmediata general. "
+                    "Responde SIEMPRE en español. "
+                    "Devuelve solo 1 línea tipo ticker, máximo 160 caracteres."
                 )
 
 
@@ -1280,10 +1642,17 @@ def ai_loop():
                 user_prompt = (
                     f"Variante {seed}. "
                     f"Máquina: {m.get('nombre')}. "
-                    f"Estado: {m.get('estado')}. "
-                    f"Condición: OEE {oee_b}, Disp {disp_b}, Rend {rend_b}, Cal {cal_b}, TM {tm_b}, Avance {avance_rel}. "
+                    f"Parte actual: {m.get('partActual') or 'sin parte'}. "
+                    f"Estado actual: {m.get('estado')}. "
+                    f"Cumplimiento de velocidad: {band(m.get('cumplimientoVelocidad'), 60, 95)}. "
+                    f"Avance: {'atrasado' if (float(m.get('avanceReal') or 0) + 5) < float(m.get('avanceTeorico') or 0) else 'en línea'}. "
+                    f"Microparos vs meta: {'peor' if (m.get('microparosActual',0) > m.get('microparosBenchmark',0)) else 'mejor o igual'}. "
+                    f"Tiempo de microparos vs meta: {'peor' if (m.get('tiempoMicroparosActualSeg',0) > m.get('tiempoMicroparosBenchmarkSeg',0)) else 'mejor o igual'}. "
+                    f"Frecuencia de paros vs meta: {'peor' if (float(m.get('parosPorHoraActual') or 0) > float(m.get('parosPorHoraBenchmark') or 0)) else 'mejor o igual'}. "
+                    f"OEE: {oee_b}. Disponibilidad: {disp_b}. Rendimiento: {rend_b}. Calidad: {cal_b}. "
                     f"Último ticker: '{last}'. No repitas exactamente ese texto. "
-                    "Genera un ticker con observación + acción inmediata. Sin números. Sin inventar causas."
+                    "Genera una observación operativa breve y una acción inmediata general para operador. "
+                    "Habla como supervisor de piso. Sin números. Sin inventar causas."
                 )
 
                 messages = [
@@ -1490,12 +1859,10 @@ def lista_maquinas():
 @app.route("/mach<int:machine_id>")
 def maquina(machine_id):
     machines = get_machines_from_db()
-    machine = None
-    if 0 < machine_id <= len(machines):
-        machine = machines[machine_id - 1]
+    machine = next((m for m in machines if m["id"] == machine_id), None)
     if not machine:
         return "Máquina no encontrada", 404
-    return render_template("maquina.html", machine=machine)
+    return render_template("maquina.html", machine=machine, ai_enabled=_ai_enabled())
 
 
 @app.route("/api/data")
