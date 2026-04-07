@@ -7,8 +7,6 @@ if os.path.exists(os.path.join(_odbc_sys_dir, "odbcinst.ini")):
     os.environ.setdefault("ODBCSYSINI", _odbc_sys_dir)
 
 from flask import Flask, jsonify, render_template, send_from_directory, abort, request, session, redirect, url_for
-from pymodbus.client import ModbusTcpClient
-import socket
 import pyodbc
 import time
 from datetime import datetime, date, timedelta
@@ -28,7 +26,6 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from logging.handlers import TimedRotatingFileHandler
 
-logging.getLogger("pymodbus").setLevel(logging.CRITICAL)
 
 
 
@@ -113,24 +110,14 @@ UPDATE_INTERVAL_SEC = 4
 MACHINE_LIST_REFRESH_SEC = 60
 MAX_WORKERS = 8
 
-# Buffer velocidad (Modbus)
-buffer_maquinas = {}  # {idMaquina: [{"timestamp":..., "piezas":...}, ...]}
 
 
 # =========================
-# DB / MODBUS HELPERS
+# DB HELPERS
 # =========================
 
 def get_connection():
     return pyodbc.connect(CONN_STR, timeout=10)
-
-
-def is_machine_online(ip, port=502, timeout=0.4):
-    try:
-        with socket.create_connection((ip, port), timeout=timeout):
-            return True
-    except Exception:
-        return False
 
 
 def get_machines_from_db():
@@ -156,19 +143,6 @@ def get_machines_from_db():
     return machines
 
 
-def read_speed(ip, timeout=0.6):
-    try:
-        client = ModbusTcpClient(ip, port=502, timeout=timeout)
-        if not client.connect():
-            client.close()
-            return None
-        res = client.read_holding_registers(address=0, count=1)
-        client.close()
-        if res.isError():
-            return None
-        return res.registers[0]
-    except Exception:
-        return None
 
 
 # =========================
@@ -1102,45 +1076,21 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         now = datetime.now()
 
     machine_id = m["id"]
-    ip = m["ip"]
 
-    # 1) Modbus “prueba de vida”
-    current_piezas = read_speed(ip, timeout=0.6)
-    if current_piezas is None:
+    # 1) Determinar estado desde snapshot SQL
+    # Sin snapshot -> sin datos
+    if not snap_row:
         return {"id": machine_id, "nombre": m["nombre"], "apagada": True}
 
-    # 2) Si no hay snapshot -> sin datos de turno (pero la máquina está viva)
-    if not snap_row:
+    # Una maquina esta corriendo si tiene corrida activa:
+    # fechaFin IS NULL y fechaInicio dentro de los ultimos 3 dias (ya filtrado por el SQL).
+    id_corrida_activa = int(snap_row.get("idCorridaActual") or 0)
+    if id_corrida_activa == 0:
         return {"id": machine_id, "nombre": m["nombre"], "estado": "SIN TRABAJO CARGADO", "apagada": False}
 
-    # 3) Buffer velocidad
-    if machine_id not in buffer_maquinas:
-        buffer_maquinas[machine_id] = []
-    buffer_maquinas[machine_id].append({"timestamp": now, "piezas": current_piezas})
-    if len(buffer_maquinas[machine_id]) > 50:
-        buffer_maquinas[machine_id].pop(0)
-
-    buf = buffer_maquinas[machine_id]
-    velocidad_piezas_hora = 0
-    estado = "Parada"
-
-    if len(buf) >= 2:
-        diffs = []
-        for i in range(1, len(buf)):
-            dt = (buf[i]["timestamp"] - buf[i - 1]["timestamp"]).total_seconds()
-            dp = buf[i]["piezas"] - buf[i - 1]["piezas"]
-            if dt > 0:
-                diffs.append(dp / dt * 3600)
-
-        if diffs:
-            velocidad_piezas_hora = round(sum(diffs) / len(diffs), 0)
-
-        # Regla corriendo
-        if (buf[-1]["timestamp"] - buf[-2]["timestamp"]).total_seconds() <= 20 and buf[-1]["piezas"] > buf[-2]["piezas"]:
-            estado = "Corriendo"
-        else:
-            estado = snap_row.get("paroActivo") or "Parada"
-            velocidad_piezas_hora = 0
+    # Estado viene directamente del SQL (paroActivo = 'Corriendo' o nombre del paro)
+    estado = snap_row.get("paroActivo") or "Parada"
+    velocidad_piezas_hora = 0  # se asignara tras calcular velocidad_promedio_corrida
 
     # 4) Datos de turno desde snapshot
     total_fab = int(snap_row.get("totalFabricado") or 0)
@@ -1152,10 +1102,6 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
 
     hora_inicio = snap_row.get("horaInicio")
     hora_inicio_dt = normalize_turno_start_dt(hora_inicio, now)
-
-    # Si no hay turno activo real (ajusta aquí si tu SQL tiene otra señal)
-    if (hora_inicio_dt is None) and total_fab == 0 and (muerto_seg + prod_seg) == 0:
-        return {"id": machine_id, "nombre": m["nombre"], "estado": "SIN TRABAJO CARGADO", "apagada": False}
 
     # 5) Avance real (corrida activa)
     pedido = float(snap_row.get("cantidadPedido") or 0)
@@ -1180,6 +1126,9 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         seg_corrida = max(0.0, (now - corrida_inicio_dt).total_seconds())
         if seg_corrida > 0:
             velocidad_promedio_corrida = round((corrida_fab * 3600.0) / seg_corrida, 0)
+
+    # Velocidad actual: promedio de la corrida si corriendo, 0 si parada
+    velocidad_piezas_hora = velocidad_promedio_corrida if estado == "Corriendo" else 0
 
     # 6) Avances teóricos
     piezasPorMin = float(snap_row.get("piezasPorMin") or 0)
