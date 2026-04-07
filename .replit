@@ -27,7 +27,7 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "LD_PRELOAD=\"/nix/store/5xmcl9wr18g6ym3dh3363hv8hp6jyxqd-openssl-3.4.1/lib/libssl.so.3:/nix/store/5xmcl9wr18g6ym3dh3363hv8hp6jyxqd-openssl-3.4.1/lib/libcrypto.so.3\" ODBCSYSINI=/home/runner/.odbc python app.py"
+args = "bash start.sh"
 waitForPort = 5000
 
 [[ports]]
@@ -36,4 +36,4 @@ externalPort = 80
 
 [deployment]
 deploymentTarget = "vm"
-run = ["bash", "-c", "LD_PRELOAD=\"/nix/store/5xmcl9wr18g6ym3dh3363hv8hp6jyxqd-openssl-3.4.1/lib/libssl.so.3:/nix/store/5xmcl9wr18g6ym3dh3363hv8hp6jyxqd-openssl-3.4.1/lib/libcrypto.so.3\" ODBCSYSINI=/home/runner/.odbc python app.py"]
+run = ["bash", "start.sh"]
