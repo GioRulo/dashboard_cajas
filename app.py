@@ -1,3 +1,11 @@
+import os
+
+# Configure ODBC driver search path before importing pyodbc
+# ODBCSYSINI must point to the directory containing odbcinst.ini
+_odbc_sys_dir = os.path.expanduser("~/.odbc")
+if os.path.exists(os.path.join(_odbc_sys_dir, "odbcinst.ini")):
+    os.environ.setdefault("ODBCSYSINI", _odbc_sys_dir)
+
 from flask import Flask, jsonify, render_template, send_from_directory, abort, request, session, redirect, url_for
 from pymodbus.client import ModbusTcpClient
 import socket
@@ -12,7 +20,6 @@ load_dotenv(override=True)
 
 from config import CONN_STR
 
-import os
 import csv
 import json
 import shutil
