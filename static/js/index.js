@@ -100,6 +100,17 @@ async function tick() {
   await loadData();   // luego data
 }
 
+function updateClock() {
+  const el = document.getElementById("sysTime");
+  if (!el) return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  el.textContent = `${hh}:${mm}`;
+}
+
 tick();
-setInterval(loadStatus, 2000); // refresca semáforo
-setInterval(loadData, 5000);   // refresca máquinas
+updateClock();
+setInterval(updateClock, 10000); // actualiza cada 10s (precisión hh:mm)
+setInterval(loadStatus, 2000);   // refresca semáforo
+setInterval(loadData, 5000);     // refresca máquinas
