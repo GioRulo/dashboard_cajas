@@ -111,6 +111,10 @@ UPDATE_INTERVAL_SEC = 4
 MACHINE_LIST_REFRESH_SEC = 60
 MAX_WORKERS = 8
 
+# El servidor Replit corre en UTC. El SQL Server guarda timestamps en hora local
+# de México (CST = UTC-6, permanente desde 2023). Este offset convierte UTC → local.
+MEXICO_UTC_OFFSET = timedelta(hours=-6)
+
 # IP pública del servidor (se obtiene una vez y se cachea)
 _PUBLIC_IP = None
 _PUBLIC_IP_LOCK = threading.Lock()
@@ -1093,7 +1097,7 @@ def calcular_oee_segundos(
 
 def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench_row=None):
     if now is None:
-        now = datetime.now()
+        now = datetime.now() + MEXICO_UTC_OFFSET
 
     machine_id = m["id"]
 
@@ -1466,7 +1470,7 @@ def update_all_data_loop():
             results_by_id = {}
 
             if machines:
-                now = datetime.now()
+                now = datetime.now() + MEXICO_UTC_OFFSET
                 with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
                     futs = {
                         ex.submit(
