@@ -1070,8 +1070,7 @@ def calcular_oee_segundos(
     velocidad_real_hora = float(velocidad_max) * float(piezas_por_golpe or 1)
     if tiempo_prod > 0 and velocidad_real_hora > 0:
         tiempo_ciclo_ideal = 3600 / velocidad_real_hora
-        piezas_fabricadas = int(totalFabricado) * float(piezas_por_golpe or 1)
-        rendimiento = min((tiempo_ciclo_ideal * piezas_fabricadas) / tiempo_prod, 1)
+        rendimiento = min((tiempo_ciclo_ideal * int(totalFabricado)) / tiempo_prod, 1)
     else:
         rendimiento = 0
 
@@ -1146,7 +1145,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
     if corrida_inicio_dt is not None and corrida_fab > 0:
         seg_corrida = max(0.0, (now - corrida_inicio_dt).total_seconds())
         if seg_corrida > 0:
-            velocidad_promedio_corrida = round((corrida_fab * pzaGolpe * 3600.0) / seg_corrida, 0)
+            velocidad_promedio_corrida = round((corrida_fab * 3600.0) / seg_corrida, 0)
 
     # Velocidad actual: promedio de la corrida si corriendo, 0 si parada
     velocidad_piezas_hora = velocidad_promedio_corrida if estado == "Corriendo" else 0
