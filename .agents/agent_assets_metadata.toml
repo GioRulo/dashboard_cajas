@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "zOgiznqKmtHfl5dx3fSxy"
+uri = "file://VELOCIDAD_CALCULO_TEMPORAL.md"
+type = "text"
+title = "Análisis: Cálculo de Velocidad Promedio"

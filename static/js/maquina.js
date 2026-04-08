@@ -250,12 +250,23 @@ async function loadAiTicker() {
   }
 }
 
+function updateClock() {
+  const el = document.getElementById("sysTime");
+  if (!el) return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  el.textContent = `${hh}:${mm}`;
+}
+
 // Cargas iniciales
 loadMachineData();
 loadStatus();
 loadAiTicker();
+updateClock();
 
 // Intervalos
 setInterval(loadMachineData, 3000);
 setInterval(loadStatus, 2000);
 setInterval(loadAiTicker, 10000);
+setInterval(updateClock, 10000);
