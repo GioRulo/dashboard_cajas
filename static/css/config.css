@@ -1,130 +1,176 @@
 *, *::before, *::after { box-sizing: border-box; }
 
+:root {
+  --gold:       #C9A227;
+  --gold-soft:  rgba(201,162,39,0.18);
+  --gold-line:  rgba(201,162,39,0.22);
+  --bg:         #0c0c0c;
+  --surface:    #131313;
+  --surface2:   #181818;
+  --border:     rgba(255,255,255,0.07);
+  --text:       #e8e8e8;
+  --text-muted: #6b6b6b;
+  --text-dim:   #444;
+  --green:      #3ecf6e;
+  --red:        #e8534a;
+  --radius:     14px;
+}
+
 body {
-  background: #0a0a0a;
-  color: #D9B300;
-  font-family: 'Arial Black', Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
   margin: 0;
   min-height: 100vh;
 }
 
-/* ── Header ── */
+/* ── Top bar ── */
 .cfg-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 16px 24px;
-  border-bottom: 2px solid rgba(217,179,0,0.3);
-  background: rgba(217,179,0,0.05);
+  padding: 14px 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
   position: sticky;
   top: 0;
   z-index: 10;
 }
 
 .cfg-title {
-  font-size: 1.4rem;
-  font-weight: 900;
-  color: #D9B300;
   display: flex;
   align-items: center;
   gap: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
 }
 
 .cfg-gear {
-  font-size: 1.6rem;
-  line-height: 1;
+  font-size: 1rem;
+  opacity: 0.6;
 }
 
 .cfg-header-actions {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 /* ── Buttons ── */
 .cfg-btn {
-  padding: 9px 18px;
-  border-radius: 10px;
-  font-family: inherit;
-  font-size: 0.85rem;
-  font-weight: 900;
-  cursor: pointer;
-  border: 2px solid transparent;
-  transition: background 0.2s, color 0.2s;
-  text-decoration: none;
   display: inline-flex;
   align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  text-decoration: none;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
 }
 
 .cfg-btn-ghost {
   background: transparent;
-  border-color: rgba(217,179,0,0.4);
-  color: #D9B300;
+  border-color: var(--border);
+  color: var(--text-muted);
 }
 .cfg-btn-ghost:hover {
-  background: rgba(217,179,0,0.12);
+  background: rgba(255,255,255,0.05);
+  color: var(--text);
+  border-color: rgba(255,255,255,0.14);
 }
 
 .cfg-btn-save {
-  background: #D9B300;
+  background: var(--gold);
   color: #000;
-  border-color: #D9B300;
+  border-color: var(--gold);
+  font-weight: 600;
 }
 .cfg-btn-save:hover {
-  background: #ffdf5d;
-  border-color: #ffdf5d;
+  background: #dbb82e;
+  border-color: #dbb82e;
 }
 
-/* ── Body ── */
+/* ── Page body ── */
 .cfg-body {
-  max-width: 860px;
+  max-width: 780px;
   margin: 0 auto;
-  padding: 28px 20px 60px;
+  padding: 36px 24px 80px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
 }
 
-/* ── Section ── */
+/* ── Section card ── */
 .cfg-section {
-  border: 2px solid rgba(217,179,0,0.35);
-  border-radius: 18px;
-  background: rgba(255,255,255,0.02);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   overflow: hidden;
 }
 
+.cfg-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cfg-section-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--gold-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.cfg-section-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
 .cfg-section-title {
-  padding: 14px 20px;
-  font-size: 1rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #000;
-  background: linear-gradient(90deg, #D9B300, #ffdf5d);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
 }
 
 .cfg-hint {
-  padding: 10px 20px 0;
-  font-size: 0.78rem;
-  color: #888;
-  font-family: Arial, sans-serif;
-  font-weight: normal;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin: 0;
 }
 
 /* ── Grid of fields ── */
 .cfg-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
-  padding: 18px 20px 8px;
+  gap: 14px;
+  padding: 18px 22px 14px;
 }
 
 .cfg-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .cfg-field-full {
@@ -132,69 +178,77 @@ body {
 }
 
 .cfg-field label {
-  font-size: 0.78rem;
-  color: #D9B300;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-weight: 900;
 }
 
 .cfg-field input,
 .cfg-field select {
-  background: #111;
-  border: 1.5px solid rgba(217,179,0,0.35);
-  border-radius: 10px;
-  padding: 10px 14px;
-  color: #fff;
-  font-family: 'Courier New', monospace;
-  font-size: 0.9rem;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: var(--text);
+  font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Courier New', monospace;
+  font-size: 0.83rem;
   outline: none;
-  transition: border-color 0.2s;
+  transition: border-color 0.15s, box-shadow 0.15s;
   width: 100%;
+  -webkit-appearance: none;
 }
 
 .cfg-field input:focus,
 .cfg-field select:focus {
-  border-color: #D9B300;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(201,162,39,0.1);
 }
 
 .cfg-field input::placeholder {
-  color: #444;
+  color: var(--text-dim);
+}
+
+.cfg-field select {
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b6b6b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 30px;
 }
 
 .cfg-field select option {
-  background: #111;
-  color: #fff;
+  background: #1a1a1a;
+  color: var(--text);
 }
 
-/* ── Actions row ── */
+/* ── Footer row ── */
 .cfg-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 20px 18px;
+  gap: 12px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--border);
+  background: rgba(0,0,0,0.15);
   flex-wrap: wrap;
 }
 
 .cfg-msg {
-  font-size: 0.85rem;
-  font-family: Arial, sans-serif;
-  font-weight: bold;
+  font-size: 0.78rem;
+  font-weight: 500;
   color: transparent;
   transition: color 0.2s;
 }
-
-.cfg-msg.ok  { color: #00FF66; }
-.cfg-msg.err { color: #FF3B30; }
+.cfg-msg.ok  { color: var(--green); }
+.cfg-msg.err { color: var(--red); }
 
 /* ── Responsive ── */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .cfg-header { padding: 12px 16px; }
-  .cfg-title { font-size: 1.1rem; }
-  .cfg-body { padding: 16px 12px 60px; gap: 20px; }
-  .cfg-grid { grid-template-columns: 1fr; }
+  .cfg-body   { padding: 20px 14px 60px; gap: 16px; }
+  .cfg-grid   { grid-template-columns: 1fr; padding: 14px 16px 10px; }
   .cfg-field-full { grid-column: 1; }
-  .cfg-section-title { font-size: 0.9rem; padding: 12px 16px; }
-  .cfg-grid { padding: 14px 16px 6px; }
-  .cfg-actions { padding: 12px 16px 16px; }
+  .cfg-section-header { padding: 14px 16px 12px; }
+  .cfg-actions { padding: 12px 16px; }
 }

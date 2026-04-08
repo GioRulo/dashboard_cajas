@@ -1,1 +1,18 @@
-{"db":{},"ai":{},"infobox":{}}
+{
+  "db": {
+    "server": "sr-sql-boxconnect-admin-prod.database.windows.net",
+    "database": "db-ipsl-prod",
+    "user": "BoxConnect",
+    "password": "B0xConn3ct!09"
+  },
+  "ai": {
+    "api_key": "",
+    "model": "",
+    "enabled": "false",
+    "interval_sec": ""
+  },
+  "infobox": {
+    "admin_user": "",
+    "admin_pass": ""
+  }
+}
