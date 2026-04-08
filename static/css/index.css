@@ -10,9 +10,10 @@ body {
 .dashboard-header{
   display: flex;
   align-items: center;
-  justify-content: center;  /* centra el conjunto */
-  gap: 12px;                /* separación entre título y dot */
+  justify-content: center;
+  gap: 12px;
   padding: 10px 20px;
+  position: relative;
 }
 
 .dashboard-header h1{
@@ -194,4 +195,117 @@ body {
   .progress-label { font-size: 12px; margin-top: 8px; }
   .progress-container { height: 10px; margin-bottom: 10px; }
   .sin-trabajo, .apagada { font-size: 18px; padding: 24px 8px; }
+}
+
+/* ── Gear config button ── */
+.cfg-gear-btn {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  font-size: 1.6rem;
+  color: rgba(217,179,0,0.45);
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 8px;
+  transition: color 0.2s, background 0.2s;
+  line-height: 1;
+}
+.cfg-gear-btn:hover {
+  color: #D9B300;
+  background: rgba(217,179,0,0.1);
+}
+
+/* ── Password modal ── */
+.cfg-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cfg-modal {
+  background: #111;
+  border: 2px solid rgba(217,179,0,0.5);
+  border-radius: 20px;
+  padding: 32px 28px 26px;
+  width: min(380px, 90vw);
+  box-shadow: 0 8px 40px rgba(0,0,0,0.8);
+}
+
+.cfg-modal-title {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #D9B300;
+  margin-bottom: 8px;
+}
+
+.cfg-modal-sub {
+  color: #888;
+  font-size: 0.85rem;
+  margin: 0 0 18px;
+  font-family: Arial, sans-serif;
+}
+
+.cfg-modal-input {
+  width: 100%;
+  background: #1a1a1a;
+  border: 1.5px solid rgba(217,179,0,0.4);
+  border-radius: 10px;
+  padding: 11px 14px;
+  color: #fff;
+  font-size: 0.95rem;
+  font-family: 'Courier New', monospace;
+  outline: none;
+  box-sizing: border-box;
+}
+.cfg-modal-input:focus { border-color: #D9B300; }
+
+.cfg-modal-err {
+  color: #FF3B30;
+  font-size: 0.82rem;
+  font-family: Arial, sans-serif;
+  min-height: 20px;
+  margin-top: 8px;
+}
+
+.cfg-modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.cfg-modal-btn {
+  padding: 9px 20px;
+  border-radius: 10px;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 900;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: background 0.2s;
+}
+
+.cfg-modal-cancel {
+  background: transparent;
+  border-color: rgba(217,179,0,0.3);
+  color: #D9B300;
+}
+.cfg-modal-cancel:hover { background: rgba(217,179,0,0.1); }
+
+.cfg-modal-ok {
+  background: #D9B300;
+  color: #000;
+  border-color: #D9B300;
+}
+.cfg-modal-ok:hover { background: #ffdf5d; border-color: #ffdf5d; }
+
+@media (max-width: 600px) {
+  .cfg-gear-btn { font-size: 1.3rem; right: 12px; }
 }

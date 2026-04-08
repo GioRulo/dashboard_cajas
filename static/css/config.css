@@ -1,0 +1,200 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  background: #0a0a0a;
+  color: #D9B300;
+  font-family: 'Arial Black', Arial, sans-serif;
+  margin: 0;
+  min-height: 100vh;
+}
+
+/* ── Header ── */
+.cfg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 24px;
+  border-bottom: 2px solid rgba(217,179,0,0.3);
+  background: rgba(217,179,0,0.05);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.cfg-title {
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: #D9B300;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cfg-gear {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.cfg-header-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ── Buttons ── */
+.cfg-btn {
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 900;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: background 0.2s, color 0.2s;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.cfg-btn-ghost {
+  background: transparent;
+  border-color: rgba(217,179,0,0.4);
+  color: #D9B300;
+}
+.cfg-btn-ghost:hover {
+  background: rgba(217,179,0,0.12);
+}
+
+.cfg-btn-save {
+  background: #D9B300;
+  color: #000;
+  border-color: #D9B300;
+}
+.cfg-btn-save:hover {
+  background: #ffdf5d;
+  border-color: #ffdf5d;
+}
+
+/* ── Body ── */
+.cfg-body {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 28px 20px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* ── Section ── */
+.cfg-section {
+  border: 2px solid rgba(217,179,0,0.35);
+  border-radius: 18px;
+  background: rgba(255,255,255,0.02);
+  overflow: hidden;
+}
+
+.cfg-section-title {
+  padding: 14px 20px;
+  font-size: 1rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #000;
+  background: linear-gradient(90deg, #D9B300, #ffdf5d);
+}
+
+.cfg-hint {
+  padding: 10px 20px 0;
+  font-size: 0.78rem;
+  color: #888;
+  font-family: Arial, sans-serif;
+  font-weight: normal;
+}
+
+/* ── Grid of fields ── */
+.cfg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  padding: 18px 20px 8px;
+}
+
+.cfg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cfg-field-full {
+  grid-column: 1 / -1;
+}
+
+.cfg-field label {
+  font-size: 0.78rem;
+  color: #D9B300;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 900;
+}
+
+.cfg-field input,
+.cfg-field select {
+  background: #111;
+  border: 1.5px solid rgba(217,179,0,0.35);
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: #fff;
+  font-family: 'Courier New', monospace;
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s;
+  width: 100%;
+}
+
+.cfg-field input:focus,
+.cfg-field select:focus {
+  border-color: #D9B300;
+}
+
+.cfg-field input::placeholder {
+  color: #444;
+}
+
+.cfg-field select option {
+  background: #111;
+  color: #fff;
+}
+
+/* ── Actions row ── */
+.cfg-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px 18px;
+  flex-wrap: wrap;
+}
+
+.cfg-msg {
+  font-size: 0.85rem;
+  font-family: Arial, sans-serif;
+  font-weight: bold;
+  color: transparent;
+  transition: color 0.2s;
+}
+
+.cfg-msg.ok  { color: #00FF66; }
+.cfg-msg.err { color: #FF3B30; }
+
+/* ── Responsive ── */
+@media (max-width: 600px) {
+  .cfg-header { padding: 12px 16px; }
+  .cfg-title { font-size: 1.1rem; }
+  .cfg-body { padding: 16px 12px 60px; gap: 20px; }
+  .cfg-grid { grid-template-columns: 1fr; }
+  .cfg-field-full { grid-column: 1; }
+  .cfg-section-title { font-size: 0.9rem; padding: 12px 16px; }
+  .cfg-grid { padding: 14px 16px 6px; }
+  .cfg-actions { padding: 12px 16px 16px; }
+}

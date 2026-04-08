@@ -13,6 +13,21 @@
     <span id="sysTime" style="color:#fff;font-size:1rem;font-family:monospace;margin-right:10px;"></span>
     <span class="sys-dot" id="sysDot" title="STATUS"></span>
   </div>
+  <button class="cfg-gear-btn" id="btnCfgGear" title="Configuración">⚙</button>
+</div>
+
+<!-- Modal contraseña -->
+<div id="cfgModal" class="cfg-modal-overlay" style="display:none;">
+  <div class="cfg-modal">
+    <div class="cfg-modal-title">⚙ Configuración</div>
+    <p class="cfg-modal-sub">Ingresa la contraseña de acceso</p>
+    <input type="password" id="cfgPassInput" class="cfg-modal-input" placeholder="Contraseña..." autocomplete="off">
+    <div id="cfgModalErr" class="cfg-modal-err"></div>
+    <div class="cfg-modal-actions">
+      <button class="cfg-modal-btn cfg-modal-cancel" id="btnCfgCancel">Cancelar</button>
+      <button class="cfg-modal-btn cfg-modal-ok" id="btnCfgOk">Entrar</button>
+    </div>
+  </div>
 </div>
 
 

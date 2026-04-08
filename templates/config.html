@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Configuración</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/config.css') }}">
+</head>
+<body>
+
+<div class="cfg-header">
+  <div class="cfg-title">
+    <span class="cfg-gear">⚙</span>
+    Configuración del Sistema
+  </div>
+  <div class="cfg-header-actions">
+    <a href="/" class="cfg-btn cfg-btn-ghost">← Dashboard</a>
+    <button class="cfg-btn cfg-btn-ghost" id="btnLogout">Cerrar sesión</button>
+  </div>
+</div>
+
+<div class="cfg-body">
+
+  <!-- ── Base de Datos ── -->
+  <section class="cfg-section">
+    <div class="cfg-section-title">🗄️ Base de Datos</div>
+    <div class="cfg-hint">Deja en blanco para usar las variables de entorno del servidor.</div>
+    <div class="cfg-grid">
+      <div class="cfg-field">
+        <label>Servidor</label>
+        <input type="text" id="db_server" placeholder="ej. servidor.database.windows.net">
+      </div>
+      <div class="cfg-field">
+        <label>Base de datos</label>
+        <input type="text" id="db_database" placeholder="ej. db-produccion">
+      </div>
+      <div class="cfg-field">
+        <label>Usuario</label>
+        <input type="text" id="db_user" placeholder="ej. sa_dashboard">
+      </div>
+      <div class="cfg-field">
+        <label>Contraseña</label>
+        <input type="password" id="db_password" placeholder="••••••••">
+      </div>
+    </div>
+    <div class="cfg-actions">
+      <button class="cfg-btn cfg-btn-save" onclick="saveSection('db')">Guardar Base de Datos</button>
+      <span class="cfg-msg" id="msg_db"></span>
+    </div>
+  </section>
+
+  <!-- ── IA Supervisor ── -->
+  <section class="cfg-section">
+    <div class="cfg-section-title">🤖 IA Supervisor</div>
+    <div class="cfg-hint">Deja en blanco para usar las variables de entorno del servidor.</div>
+    <div class="cfg-grid">
+      <div class="cfg-field cfg-field-full">
+        <label>OpenAI API Key</label>
+        <input type="password" id="ai_api_key" placeholder="sk-••••••••">
+      </div>
+      <div class="cfg-field">
+        <label>Modelo</label>
+        <input type="text" id="ai_model" placeholder="ej. gpt-4o-mini">
+      </div>
+      <div class="cfg-field">
+        <label>Intervalo (segundos)</label>
+        <input type="number" id="ai_interval_sec" placeholder="ej. 600" min="60">
+      </div>
+      <div class="cfg-field">
+        <label>IA Activada</label>
+        <select id="ai_enabled">
+          <option value="">— usar variable de entorno —</option>
+          <option value="true">Sí (activada)</option>
+          <option value="false">No (desactivada)</option>
+        </select>
+      </div>
+    </div>
+    <div class="cfg-actions">
+      <button class="cfg-btn cfg-btn-save" onclick="saveSection('ai')">Guardar IA</button>
+      <span class="cfg-msg" id="msg_ai"></span>
+    </div>
+  </section>
+
+  <!-- ── InfoBox Admin ── -->
+  <section class="cfg-section">
+    <div class="cfg-section-title">🔐 InfoBox Admin</div>
+    <div class="cfg-hint">Credenciales para el panel de administración de InfoBox.</div>
+    <div class="cfg-grid">
+      <div class="cfg-field">
+        <label>Usuario admin</label>
+        <input type="text" id="ib_admin_user" placeholder="ej. admin">
+      </div>
+      <div class="cfg-field">
+        <label>Contraseña admin</label>
+        <input type="password" id="ib_admin_pass" placeholder="••••••••">
+      </div>
+    </div>
+    <div class="cfg-actions">
+      <button class="cfg-btn cfg-btn-save" onclick="saveSection('infobox')">Guardar InfoBox</button>
+      <span class="cfg-msg" id="msg_infobox"></span>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const MASKED = "**KEPT**";
+let _current = {};
+
+async function loadSettings() {
+  try {
+    const res = await fetch("/api/config/settings");
+    if (!res.ok) { window.location = "/"; return; }
+    _current = await res.json();
+    populate();
+  } catch(e) {
+    window.location = "/";
+  }
+}
+
+function populate() {
+  const db = _current.db || {};
+  document.getElementById("db_server").value   = db.server   || "";
+  document.getElementById("db_database").value = db.database || "";
+  document.getElementById("db_user").value     = db.user     || "";
+  document.getElementById("db_password").value = db.password === MASKED ? "" : (db.password || "");
+  document.getElementById("db_password").placeholder = db.password === MASKED ? "••••• (guardada)" : "••••••••";
+
+  const ai = _current.ai || {};
+  document.getElementById("ai_api_key").value     = "";
+  document.getElementById("ai_api_key").placeholder = ai.api_key === MASKED ? "sk-••••• (guardada)" : "sk-••••••••";
+  document.getElementById("ai_model").value        = ai.model        || "";
+  document.getElementById("ai_interval_sec").value = ai.interval_sec || "";
+
+  const sel = document.getElementById("ai_enabled");
+  sel.value = ai.enabled || "";
+
+  const ib = _current.infobox || {};
+  document.getElementById("ib_admin_user").value = ib.admin_user || "";
+  document.getElementById("ib_admin_pass").value = "";
+  document.getElementById("ib_admin_pass").placeholder = ib.admin_pass === MASKED ? "••••• (guardada)" : "••••••••";
+}
+
+function buildPayload() {
+  const dbPass = document.getElementById("db_password").value;
+  const aiKey  = document.getElementById("ai_api_key").value;
+  const ibPass = document.getElementById("ib_admin_pass").value;
+
+  return {
+    db: {
+      server:   document.getElementById("db_server").value.trim(),
+      database: document.getElementById("db_database").value.trim(),
+      user:     document.getElementById("db_user").value.trim(),
+      password: dbPass === "" ? ((_current.db||{}).password === MASKED ? MASKED : "") : dbPass,
+    },
+    ai: {
+      api_key:      aiKey === "" ? ((_current.ai||{}).api_key === MASKED ? MASKED : "") : aiKey,
+      model:        document.getElementById("ai_model").value.trim(),
+      enabled:      document.getElementById("ai_enabled").value,
+      interval_sec: document.getElementById("ai_interval_sec").value.trim(),
+    },
+    infobox: {
+      admin_user: document.getElementById("ib_admin_user").value.trim(),
+      admin_pass: ibPass === "" ? ((_current.infobox||{}).admin_pass === MASKED ? MASKED : "") : ibPass,
+    },
+  };
+}
+
+async function saveSection(section) {
+  const msgEl = document.getElementById("msg_" + section);
+  msgEl.textContent = "Guardando...";
+  msgEl.className = "cfg-msg";
+
+  try {
+    const payload = buildPayload();
+    const res = await fetch("/api/config/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      msgEl.textContent = "✓ Guardado";
+      msgEl.className = "cfg-msg ok";
+      await loadSettings();
+    } else {
+      msgEl.textContent = "✗ Error al guardar";
+      msgEl.className = "cfg-msg err";
+    }
+  } catch(e) {
+    msgEl.textContent = "✗ Error de red";
+    msgEl.className = "cfg-msg err";
+  }
+
+  setTimeout(() => { msgEl.textContent = ""; msgEl.className = "cfg-msg"; }, 3000);
+}
+
+document.getElementById("btnLogout").addEventListener("click", async () => {
+  await fetch("/api/config/logout", { method: "POST" });
+  window.location = "/";
+});
+
+loadSettings();
+</script>
+</body>
+</html>

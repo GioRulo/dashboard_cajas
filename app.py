@@ -16,7 +16,7 @@ from services.ai_providers import chat
 
 load_dotenv(override=True)
 
-from config import CONN_STR
+from config import CONN_STR, get_conn_str, get_setting, save_settings, get_raw_settings, _load as reload_settings_cache
 
 import csv
 import json
@@ -65,7 +65,7 @@ setup_logging()
 log = logging.getLogger("dashboard")
 
 app = Flask(__name__)
-app.secret_key = "infobox-secret-ipsl-2026"
+app.secret_key = os.getenv("SESSION_SECRET", "infobox-secret-ipsl-2026")
 
 
 # =========================
@@ -141,7 +141,7 @@ def get_public_ip():
 # =========================
 
 def get_connection():
-    return pyodbc.connect(CONN_STR, timeout=10)
+    return pyodbc.connect(get_conn_str(), timeout=10)
 
 
 def get_machines_from_db():
@@ -1536,10 +1536,11 @@ def start_background_updater():
 
 
 def _ai_enabled():
-    return (os.getenv("AI_ENABLED") or "false").strip().lower() in ("1","true","yes","si")
+    val = get_setting("ai", "enabled", "AI_ENABLED", "false")
+    return str(val).strip().lower() in ("1", "true", "yes", "si")
 
 def ai_loop():
-    interval = int(os.getenv("AI_INTERVAL_SEC") or "600")
+    interval = int(get_setting("ai", "interval_sec", "AI_INTERVAL_SEC", "600") or 600)
     MAX_LEN = 220
 
     import random
@@ -2066,6 +2067,98 @@ def infobox_admin_save_ticker():
 
     _write_ticker_all(items)
     return jsonify({"ok": True, "items": _read_ticker_all()})
+
+
+# =========================
+# CONFIG PAGE
+# =========================
+
+CONFIG_PASSWORD = "BoxConnect2026"
+_MASKED = "**KEPT**"
+
+
+def _mask(val):
+    return _MASKED if val else ""
+
+
+def _settings_for_display():
+    raw = get_raw_settings()
+    db = raw.get("db", {})
+    ai = raw.get("ai", {})
+    ib = raw.get("infobox", {})
+    return {
+        "db": {
+            "server":   db.get("server", ""),
+            "database": db.get("database", ""),
+            "user":     db.get("user", ""),
+            "password": _mask(db.get("password", "")),
+        },
+        "ai": {
+            "api_key":     _mask(ai.get("api_key", "")),
+            "model":       ai.get("model", ""),
+            "enabled":     ai.get("enabled", ""),
+            "interval_sec": ai.get("interval_sec", ""),
+        },
+        "infobox": {
+            "admin_user": ib.get("admin_user", ""),
+            "admin_pass": _mask(ib.get("admin_pass", "")),
+        },
+    }
+
+
+@app.route("/config")
+def config_page():
+    if not session.get("config_auth"):
+        return redirect(url_for("index"))
+    return render_template("config.html")
+
+
+@app.route("/api/config/login", methods=["POST"])
+def config_login():
+    data = request.get_json(silent=True) or {}
+    if data.get("password") == CONFIG_PASSWORD:
+        session["config_auth"] = True
+        return jsonify({"ok": True})
+    return jsonify({"ok": False, "error": "Contraseña incorrecta"}), 401
+
+
+@app.route("/api/config/logout", methods=["POST"])
+def config_logout():
+    session.pop("config_auth", None)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/config/settings", methods=["GET"])
+def config_get_settings():
+    if not session.get("config_auth"):
+        return jsonify({"error": "No autorizado"}), 401
+    return jsonify(_settings_for_display())
+
+
+@app.route("/api/config/save", methods=["POST"])
+def config_save_settings():
+    if not session.get("config_auth"):
+        return jsonify({"error": "No autorizado"}), 401
+
+    data = request.get_json(silent=True) or {}
+    raw = get_raw_settings()
+
+    def _merge(section, fields):
+        current = raw.get(section, {})
+        incoming = data.get(section, {})
+        for f in fields:
+            v = incoming.get(f, "")
+            if v != _MASKED:
+                current[f] = v
+        raw[section] = current
+
+    _merge("db",      ["server", "database", "user", "password"])
+    _merge("ai",      ["api_key", "model", "enabled", "interval_sec"])
+    _merge("infobox", ["admin_user", "admin_pass"])
+
+    save_settings(raw)
+    reload_settings_cache()
+    return jsonify({"ok": True})
 
 
 # =========================

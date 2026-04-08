@@ -1,22 +1,19 @@
-# services/ai_providers.py
 import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+from config import get_setting
+
 
 def chat(messages, model=None, timeout=30):
-    """
-    Único provider: OpenAI (Chat Completions).
-    - Cambias el modelo con AI_MODEL en .env
-    - Evitamos temperature porque algunos modelos (gpt-5*) no la aceptan
-    """
-    key = (os.getenv("OPENAI_API_KEY") or "").strip()
+    key = (get_setting("ai", "api_key", "OPENAI_API_KEY") or "").strip()
     if not key:
-        raise RuntimeError("Falta OPENAI_API_KEY (revisa .env y load_dotenv(override=True))")
+        raise RuntimeError("Falta OPENAI_API_KEY (configúralo en /config o en las variables de entorno)")
 
-    model = model or (os.getenv("AI_MODEL") or "gpt-5-mini")
+    model = model or (get_setting("ai", "model", "AI_MODEL") or "gpt-4o-mini")
 
     from openai import OpenAI
     client = OpenAI(api_key=key)
 
-    # Nota: NO mandamos temperature para evitar 400 con algunos gpt-5*
     resp = client.chat.completions.create(
         model=model,
         messages=messages,

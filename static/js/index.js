@@ -114,3 +114,59 @@ updateClock();
 setInterval(updateClock, 10000); // actualiza cada 10s (precisión hh:mm)
 setInterval(loadStatus, 2000);   // refresca semáforo
 setInterval(loadData, 5000);     // refresca máquinas
+
+// ── Config gear modal ──────────────────────────────────
+(function () {
+  const gearBtn   = document.getElementById("btnCfgGear");
+  const modal     = document.getElementById("cfgModal");
+  const passInput = document.getElementById("cfgPassInput");
+  const errEl     = document.getElementById("cfgModalErr");
+  const cancelBtn = document.getElementById("btnCfgCancel");
+  const okBtn     = document.getElementById("btnCfgOk");
+
+  if (!gearBtn || !modal) return;
+
+  function openModal() {
+    passInput.value = "";
+    errEl.textContent = "";
+    modal.style.display = "flex";
+    setTimeout(() => passInput.focus(), 60);
+  }
+
+  function closeModal() {
+    modal.style.display = "none";
+  }
+
+  async function doLogin() {
+    const pw = passInput.value;
+    if (!pw) { errEl.textContent = "Ingresa la contraseña"; return; }
+    errEl.textContent = "";
+    okBtn.disabled = true;
+    try {
+      const res = await fetch("/api/config/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: pw }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        closeModal();
+        window.location.href = "/config";
+      } else {
+        errEl.textContent = data.error || "Contraseña incorrecta";
+        passInput.value = "";
+        passInput.focus();
+      }
+    } catch (e) {
+      errEl.textContent = "Error de red";
+    }
+    okBtn.disabled = false;
+  }
+
+  gearBtn.addEventListener("click", openModal);
+  cancelBtn.addEventListener("click", closeModal);
+  okBtn.addEventListener("click", doLogin);
+  passInput.addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
+
+  modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+})();
