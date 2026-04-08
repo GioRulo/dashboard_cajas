@@ -3,7 +3,8 @@ body {
   color: #D9B300;
   font-family: 'Arial Black', sans-serif;
   margin: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding-bottom: 85px;
 }
 
@@ -874,4 +875,133 @@ h1 {
 @keyframes ai-ticker-move{
   from { transform: translateX(var(--start)); }
   to   { transform: translateX(var(--end)); }
+}
+
+/* ══════════════════════════════════════
+   RESPONSIVE — Tablet  (≤ 900px)
+══════════════════════════════════════ */
+@media (max-width: 900px) {
+  body { overflow-y: auto; }
+
+  .title-row { flex-wrap: wrap; gap: 8px; margin: 6px 10px; }
+  .line-label { font-size: 4.5vw; }
+  .estado { font-size: 2.5vw; min-width: 100px; }
+
+  /* KPI top: 2 columnas */
+  .kpi-grid-large { grid-template-columns: repeat(2, 1fr); }
+  .kpi-title-large { font-size: 3vw; }
+  .kpi-value-large { font-size: 6vw; }
+  .kpi-card-large { min-height: 110px; }
+
+  /* Paneles: 2 columnas */
+  .main-grid-4col { grid-template-columns: repeat(2, 1fr); }
+  .panel-title { font-size: 2.2vw; }
+
+  /* Texto interior */
+  .cumplimiento-percentage { font-size: 7vw; }
+  .detail-label { font-size: 2vw; }
+  .detail-value { font-size: 4vw; }
+  .metric-value { font-size: 5.5vw; }
+  .metric-label { font-size: 2vw; }
+  .info-label { font-size: 2vw; }
+  .info-value { font-size: 3.5vw; }
+  .micro-big-value { font-size: 5.5vw; }
+  .micro-label { font-size: 2vw; }
+  .micro-time { font-size: 2.2vw; }
+  .micro-vs { font-size: 3vw; }
+  .delta-status { font-size: 2.2vw; }
+  .paro-big-value { font-size: 5.5vw; }
+  .paro-label { font-size: 2vw; }
+  .cumplimiento-bar { height: 2.5vw; }
+  .bar-fill { height: 100%; }
+
+  /* Quitar min-height fijo de la card */
+  .card { min-height: unset; }
+  .ai-panel { min-height: 100px; }
+}
+
+/* ══════════════════════════════════════
+   RESPONSIVE — Móvil  (≤ 600px)
+══════════════════════════════════════ */
+@media (max-width: 600px) {
+  body { padding-bottom: 75px; }
+
+  .main-container { padding: 0 10px 12px; gap: 12px; }
+
+  /* Header */
+  .title-row {
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 10px;
+    justify-content: flex-start;
+  }
+  .line-label { font-size: 22px; flex: 1; }
+  .estado {
+    font-size: 12px;
+    min-width: 80px;
+    padding: 5px 10px;
+  }
+
+  /* KPI top: 2 columnas */
+  .kpi-grid-large {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .kpi-title-large { font-size: 11px; margin-bottom: 4px; }
+  .kpi-value-large { font-size: 28px; }
+  .kpi-card-large { min-height: 90px; padding: 12px 8px; }
+
+  /* Paneles: 1 columna */
+  .main-grid-4col {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .panel-large { min-height: unset; }
+  .panel-title { font-size: 12px; padding: 10px 14px; }
+  .panel-content { padding: 14px; gap: 12px; }
+
+  /* Cumplimiento velocidad */
+  .cumplimiento-percentage { font-size: 42px; }
+  .detail-label { font-size: 11px; }
+  .detail-value { font-size: 22px; }
+  .cumplimiento-bar { height: 10px; border-radius: 999px; }
+  .cumplimiento-details { gap: 10px; }
+  .detail-item { padding: 10px; border-radius: 10px; }
+
+  /* Producción */
+  .metric-value { font-size: 28px; }
+  .metric-label { font-size: 11px; }
+  .info-label { font-size: 12px; }
+  .info-value { font-size: 18px; }
+  .info-item { padding: 10px 12px; border-radius: 10px; }
+
+  /* Microparos */
+  .micro-comparison { gap: 10px; }
+  .micro-box { padding: 12px; border-radius: 12px; }
+  .micro-label { font-size: 11px; margin-bottom: 4px; }
+  .micro-big-value { font-size: 32px; }
+  .micro-time { font-size: 13px; margin-top: 4px; }
+  .micro-vs { font-size: 14px; }
+  .delta-item { padding: 10px 12px; border-radius: 10px; }
+  .delta-status { font-size: 13px; }
+  .sep-small { margin: 8px 0; }
+
+  /* Paros/hora */
+  .paros-display { gap: 10px; }
+  .paro-box { padding: 12px; border-radius: 12px; }
+  .paro-big-value { font-size: 32px; }
+  .paro-label { font-size: 12px; margin-top: 4px; }
+  .paro-divider { height: 60px; }
+
+  /* Ticker IA */
+  .ai-ticker-wrap {
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    height: 44px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .ai-ticker-badge { font-size: 12px; padding: 6px 10px; }
+  .ai-ticker-text { font-size: 14px; }
 }
