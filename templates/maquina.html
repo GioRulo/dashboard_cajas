@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ machine.nombre }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260409c">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260409d">
 </head>
 <body>
 
@@ -28,19 +28,31 @@
   <div class="kpi-grid-large">
     <div class="kpi-card-large">
       <div class="kpi-title-large">OEE</div>
-      <div class="kpi-value-large" id="oeeValue">0%</div>
+      <div class="kpi-val-row">
+        <div class="kpi-value-large" id="oeeValue">0%</div>
+        <span class="trend-arrow" id="trendOEE"></span>
+      </div>
     </div>
     <div class="kpi-card-large">
       <div class="kpi-title-large">Disponibilidad</div>
-      <div class="kpi-value-large" id="disponibilidad">0%</div>
+      <div class="kpi-val-row">
+        <div class="kpi-value-large" id="disponibilidad">0%</div>
+        <span class="trend-arrow" id="trendDisp"></span>
+      </div>
     </div>
     <div class="kpi-card-large">
       <div class="kpi-title-large">Eficiencia</div>
-      <div class="kpi-value-large" id="rendimiento">0%</div>
+      <div class="kpi-val-row">
+        <div class="kpi-value-large" id="rendimiento">0%</div>
+        <span class="trend-arrow" id="trendEfic"></span>
+      </div>
     </div>
     <div class="kpi-card-large">
       <div class="kpi-title-large">Calidad</div>
-      <div class="kpi-value-large" id="calidad">0%</div>
+      <div class="kpi-val-row">
+        <div class="kpi-value-large" id="calidad">0%</div>
+        <span class="trend-arrow" id="trendCalidad"></span>
+      </div>
     </div>
   </div>
 
@@ -55,7 +67,10 @@
           <div class="cumplimiento-details">
             <div class="detail-item">
               <span class="detail-label">Promedio</span>
-              <span class="detail-value promedio" id="velPromCard">0</span>
+              <div class="detail-val-row">
+                <span class="detail-value promedio" id="velPromCard">0</span>
+                <span class="trend-arrow" id="trendVelProm"></span>
+              </div>
             </div>
             <div class="detail-item">
               <span class="detail-label">Objetivo</span>
@@ -96,7 +111,10 @@
         <div class="micro-comparison">
           <div class="micro-box">
             <div class="micro-label">Actual</div>
-            <div class="micro-big-value" id="microparosActual">0</div>
+            <div class="micro-val-row">
+              <div class="micro-big-value" id="microparosActual">0</div>
+              <span class="trend-arrow" id="trendMicro"></span>
+            </div>
             <div class="micro-time" id="tiempoMicroparosActual">00:00:00</div>
           </div>
           <div class="micro-vs">VS</div>
@@ -123,7 +141,10 @@
       <div class="panel-content">
         <div class="paros-display">
           <div class="paro-box">
-            <div class="paro-big-value" id="parosPorHoraActual">0.00</div>
+            <div class="paro-val-row">
+              <div class="paro-big-value" id="parosPorHoraActual">0.00</div>
+              <span class="trend-arrow" id="trendParosHora"></span>
+            </div>
             <div class="paro-label">Actual</div>
           </div>
           <div class="paro-divider"></div>
@@ -151,7 +172,7 @@
 <script>
   const machineId = {{ machine.id | tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260409c"></script>
+<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260409e"></script>
 
 </body>
 </html>

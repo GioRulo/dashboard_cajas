@@ -1,6 +1,37 @@
 let __lastAiText = "";
 let __lastAiTs = "";
 
+// ── 30-min trend history ───────────────────────────────
+const _trendHistory = [];
+
+function setTrendArrow(id, current, past, invertGood) {
+  const el = document.getElementById(id);
+  if (!el) return;
+
+  const hide = () => { el.textContent = ""; el.style.display = "none"; };
+  el.style.display = "";
+
+  if (past === null || past === undefined) { hide(); return; }
+  if (current === 0 && past === 0)         { hide(); return; }
+
+  let pct;
+  if (past === 0) {
+    pct = current > 0 ? 100 : -100;
+  } else {
+    pct = ((current - past) / Math.abs(past)) * 100;
+  }
+
+  const absPct = Math.abs(pct);
+  if (absPct < 0.05) { el.textContent = "→ 0%"; el.className = "trend-arrow trend-neutral"; return; }
+
+  const pctText = absPct < 10 ? absPct.toFixed(1) : Math.round(absPct).toString();
+  const isUp    = pct > 0;
+  const isGood  = invertGood ? !isUp : isUp;
+
+  el.textContent = `${isUp ? "▲" : "▼"} ${pctText}%`;
+  el.className   = `trend-arrow ${isGood ? "trend-up" : "trend-down"}`;
+}
+
 async function loadStatus() {
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
@@ -170,7 +201,8 @@ async function loadMachineData() {
     if (microparosDeltaEl) {
       microparosDeltaEl.textContent = deltaMicroText;
       microparosDeltaEl.className = "delta-status";
-      microparosDeltaEl.classList.add(deltaMicro > 0 ? "positive" : deltaMicro < 0 ? "negative" : "");
+      if (deltaMicro > 0) microparosDeltaEl.classList.add("positive");
+      else if (deltaMicro < 0) microparosDeltaEl.classList.add("negative");
     }
 
     if (tiempoMicroActualEl) tiempoMicroActualEl.textContent = actualTiempo;
@@ -178,7 +210,8 @@ async function loadMachineData() {
     if (tiempoMicroDeltaEl) {
       tiempoMicroDeltaEl.textContent = tiempoDeltaTexto;
       tiempoMicroDeltaEl.className = "delta-status";
-      tiempoMicroDeltaEl.classList.add(tiempoDeltaSeg > 0 ? "positive" : tiempoDeltaSeg < 0 ? "negative" : "");
+      if (tiempoDeltaSeg > 0) tiempoMicroDeltaEl.classList.add("positive");
+      else if (tiempoDeltaSeg < 0) tiempoMicroDeltaEl.classList.add("negative");
     }
 
     // ── Panel border + title color: Microparos ──
@@ -241,6 +274,43 @@ async function loadMachineData() {
 
     const calidadEl = document.getElementById("calidad");
     if (calidadEl) calidadEl.textContent = `${m.calidad ?? 0}%`;
+
+    // =========================
+    // TREND ARROWS — 30-min comparison
+    // =========================
+    const snapNow = Date.now();
+    _trendHistory.push({
+      ts:             snapNow,
+      oee:            Number(m.oee ?? 0),
+      disponibilidad: Number(m.disponibilidad ?? 0),
+      eficiencia:     Number(m.rendimiento ?? 0),
+      calidad:        Number(m.calidad ?? 0),
+      velProm:        Number(m.velocidadPromedioCorrida ?? 0),
+      microActual:    Number(m.microparosActual ?? 0),
+      parosHora:      Number(m.parosPorHoraActual ?? 0)
+    });
+
+    // Keep up to 40 minutes of history (trim oldest)
+    while (_trendHistory.length > 1 && snapNow - _trendHistory[0].ts > 40 * 60 * 1000) {
+      _trendHistory.shift();
+    }
+
+    // Find reference snapshot closest to 30 min ago (or oldest available)
+    const TREND_MS = 30 * 60 * 1000;
+    let refSnap = null;
+    for (let i = _trendHistory.length - 2; i >= 0; i--) {
+      if (snapNow - _trendHistory[i].ts >= TREND_MS) { refSnap = _trendHistory[i]; break; }
+    }
+    if (!refSnap && _trendHistory.length >= 2) refSnap = _trendHistory[0];
+
+    const r = refSnap;
+    setTrendArrow("trendOEE",       Number(m.oee ?? 0),                     r?.oee,            false);
+    setTrendArrow("trendDisp",      Number(m.disponibilidad ?? 0),           r?.disponibilidad, false);
+    setTrendArrow("trendEfic",      Number(m.rendimiento ?? 0),              r?.eficiencia,     false);
+    setTrendArrow("trendCalidad",   Number(m.calidad ?? 0),                  r?.calidad,        false);
+    setTrendArrow("trendVelProm",   Number(m.velocidadPromedioCorrida ?? 0), r?.velProm,        false);
+    setTrendArrow("trendMicro",     Number(m.microparosActual ?? 0),         r?.microActual,    true);
+    setTrendArrow("trendParosHora", Number(m.parosPorHoraActual ?? 0),       r?.parosHora,      true);
 
   } catch (err) {
     console.error("Error al cargar datos de la máquina:", err);
