@@ -14,12 +14,16 @@ function setTrendArrow(id, current, past, invertGood) {
   if (past === null || past === undefined) { hide(); return; }
   if (current === 0 && past === 0)         { hide(); return; }
 
+  if (isNaN(current) || isNaN(past) || !isFinite(current) || !isFinite(past)) { hide(); return; }
+
   let pct;
   if (past === 0) {
     pct = current > 0 ? 100 : -100;
   } else {
     pct = ((current - past) / Math.abs(past)) * 100;
   }
+
+  if (isNaN(pct) || !isFinite(pct)) { hide(); return; }
 
   const absPct = Math.abs(pct);
   if (absPct < 0.05) { el.textContent = "→ 0%"; el.className = "trend-arrow trend-neutral"; return; }
@@ -279,15 +283,16 @@ async function loadMachineData() {
     // TREND ARROWS — 30-min comparison
     // =========================
     const snapNow = Date.now();
+    const safeNum = (v) => { const n = Number(v ?? 0); return isNaN(n) ? 0 : n; };
     _trendHistory.push({
       ts:             snapNow,
-      oee:            Number(m.oee ?? 0),
-      disponibilidad: Number(m.disponibilidad ?? 0),
-      eficiencia:     Number(m.rendimiento ?? 0),
-      calidad:        Number(m.calidad ?? 0),
-      velProm:        Number(m.velocidadPromedioCorrida ?? 0),
-      microActual:    Number(m.microparosActual ?? 0),
-      parosHora:      Number(m.parosPorHoraActual ?? 0)
+      oee:            safeNum(m.oee),
+      disponibilidad: safeNum(m.disponibilidad),
+      eficiencia:     safeNum(m.rendimiento),
+      calidad:        safeNum(m.calidad),
+      velProm:        safeNum(m.velocidadPromedioCorrida),
+      microActual:    safeNum(m.microparosActual),
+      parosHora:      safeNum(m.parosPorHoraActual)
     });
 
     // Keep up to 40 minutes of history (trim oldest)
@@ -304,13 +309,13 @@ async function loadMachineData() {
     if (!refSnap && _trendHistory.length >= 2) refSnap = _trendHistory[0];
 
     const r = refSnap;
-    setTrendArrow("trendOEE",       Number(m.oee ?? 0),                     r?.oee,            false);
-    setTrendArrow("trendDisp",      Number(m.disponibilidad ?? 0),           r?.disponibilidad, false);
-    setTrendArrow("trendEfic",      Number(m.rendimiento ?? 0),              r?.eficiencia,     false);
-    setTrendArrow("trendCalidad",   Number(m.calidad ?? 0),                  r?.calidad,        false);
-    setTrendArrow("trendVelProm",   Number(m.velocidadPromedioCorrida ?? 0), r?.velProm,        false);
-    setTrendArrow("trendMicro",     Number(m.microparosActual ?? 0),         r?.microActual,    true);
-    setTrendArrow("trendParosHora", Number(m.parosPorHoraActual ?? 0),       r?.parosHora,      true);
+    setTrendArrow("trendOEE",       safeNum(m.oee),                    r?.oee,            false);
+    setTrendArrow("trendDisp",      safeNum(m.disponibilidad),          r?.disponibilidad, false);
+    setTrendArrow("trendEfic",      safeNum(m.rendimiento),             r?.eficiencia,     false);
+    setTrendArrow("trendCalidad",   safeNum(m.calidad),                 r?.calidad,        false);
+    setTrendArrow("trendVelProm",   safeNum(m.velocidadPromedioCorrida),r?.velProm,        false);
+    setTrendArrow("trendMicro",     safeNum(m.microparosActual),        r?.microActual,    true);
+    setTrendArrow("trendParosHora", safeNum(m.parosPorHoraActual),      r?.parosHora,      true);
 
   } catch (err) {
     console.error("Error al cargar datos de la máquina:", err);
