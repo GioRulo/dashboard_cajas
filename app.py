@@ -66,6 +66,7 @@ log = logging.getLogger("dashboard")
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SESSION_SECRET", "infobox-secret-ipsl-2026")
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 
 # =========================
