@@ -31,6 +31,40 @@
 </div>
 
 
+  <!-- ── Slideshow bar ── -->
+  <div class="ss-bar" id="ssBar">
+    <div class="ss-left">
+      <label class="ss-toggle-wrap" title="Activar rotación automática">
+        <input type="checkbox" id="ssToggle" class="ss-toggle-input">
+        <span class="ss-pill"></span>
+      </label>
+      <span class="ss-label">Auto-rotate</span>
+      <span class="ss-sep"></span>
+      <span class="ss-label">Cada</span>
+      <input type="number" id="ssInterval" class="ss-interval" value="15" min="3" max="3600">
+      <span class="ss-label">seg</span>
+      <span class="ss-sep"></span>
+      <div class="ss-drop-wrap" id="ssDrop">
+        <button class="ss-drop-btn" id="ssDropBtn">
+          <span id="ssDropLabel">Máquinas</span> <span class="ss-arrow">▾</span>
+        </button>
+        <div class="ss-drop-panel" id="ssDropPanel">
+          <div class="ss-drop-actions">
+            <button class="ss-drop-action" id="ssSelAll">Todas</button>
+            <button class="ss-drop-action" id="ssSelNone">Ninguna</button>
+          </div>
+          <div id="ssMachineList" class="ss-machine-list"></div>
+        </div>
+      </div>
+    </div>
+    <div class="ss-right" id="ssCountdown" style="display:none;">
+      <span class="ss-next-txt" id="ssNextTxt">—</span>
+      <div class="ss-track"><div class="ss-fill" id="ssFill"></div></div>
+      <span class="ss-count" id="ssCount">--</span>
+      <button class="ss-stop" id="ssStop">◼</button>
+    </div>
+  </div>
+
   <div class="grid" id="cards"></div>
 
   <script src="{{ url_for('static', filename='js/index.js') }}"></script>

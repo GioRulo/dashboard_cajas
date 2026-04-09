@@ -270,3 +270,61 @@ setInterval(loadMachineData, 3000);
 setInterval(loadStatus, 2000);
 setInterval(loadAiTicker, 10000);
 setInterval(updateClock, 10000);
+
+// ── Slideshow (auto-rotate between machines) ──────────
+(function () {
+  const SS_KEY   = "ss_active";
+  const INT_KEY  = "ss_interval";
+  const MACH_KEY = "ss_machines";
+  const IDX_KEY  = "ss_index";
+
+  if (sessionStorage.getItem(SS_KEY) !== "1") return;
+
+  const machines   = JSON.parse(sessionStorage.getItem(MACH_KEY) || "[]");
+  const intervalSec = Math.max(3, parseInt(sessionStorage.getItem(INT_KEY) || "15", 10));
+  if (machines.length === 0) return;
+
+  // Find this machine's index in the rotation list
+  const curIdx  = machines.findIndex(m => String(m.id) === String(machineId));
+  const nextIdx = curIdx === -1 ? 0 : (curIdx + 1) % machines.length;
+  const nextMach = machines[nextIdx];
+
+  // Show overlay
+  const overlay  = document.getElementById("ssOverlay");
+  const nextEl   = document.getElementById("ssOvNext");
+  const fillEl   = document.getElementById("ssOvFill");
+  const countEl  = document.getElementById("ssOvCount");
+  const stopBtn  = document.getElementById("ssOvStop");
+
+  if (!overlay) return;
+
+  overlay.style.display = "flex";
+  nextEl.textContent    = nextMach.nombre;
+
+  let remaining = intervalSec;
+  countEl.textContent = `${remaining}s`;
+
+  // Animate fill
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      fillEl.style.transition = `width ${intervalSec - 1}s linear`;
+      fillEl.style.width = "100%";
+    });
+  });
+
+  const timer = setInterval(() => {
+    remaining--;
+    countEl.textContent = `${remaining}s`;
+    if (remaining <= 0) {
+      clearInterval(timer);
+      sessionStorage.setItem(IDX_KEY, String(nextIdx));
+      window.location.href = `/mach${nextMach.id}`;
+    }
+  }, 1000);
+
+  stopBtn.addEventListener("click", () => {
+    clearInterval(timer);
+    sessionStorage.setItem(SS_KEY, "0");
+    overlay.style.display = "none";
+  });
+})();

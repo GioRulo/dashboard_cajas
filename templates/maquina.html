@@ -8,6 +8,15 @@
 </head>
 <body>
 
+<!-- Slideshow overlay (injected by JS if active) -->
+<div id="ssOverlay" style="display:none;" class="ss-overlay">
+  <span class="ss-ov-label">Siguiente:</span>
+  <span class="ss-ov-next" id="ssOvNext">—</span>
+  <div class="ss-ov-track"><div class="ss-ov-fill" id="ssOvFill"></div></div>
+  <span class="ss-ov-count" id="ssOvCount">--</span>
+  <button class="ss-ov-stop" id="ssOvStop">◼ Detener</button>
+</div>
+
 <div class="title-row">
   <span class="line-label">{{ machine.nombre }}</span>
   <span class="sys-dot" id="sysDot"></span>
