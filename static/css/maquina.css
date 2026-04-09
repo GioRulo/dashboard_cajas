@@ -567,6 +567,7 @@ h1 {
   letter-spacing: 0.08em;
   color: #000;
   background: linear-gradient(90deg, #D9B300 0%, #ffdf5d 100%);
+  transition: background 0.6s ease;
 }
 
 .panel-content {

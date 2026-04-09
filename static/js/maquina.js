@@ -108,7 +108,7 @@ async function loadMachineData() {
       levelClasses.forEach((c) => velObjetivoCardEl.classList.remove(c));
     }
 
-    // ── Panel border color: Cumplimiento Velocidad ──
+    // ── Panel border + title color: Cumplimiento Velocidad ──
     const panelCumpl = document.getElementById("panelCumplimiento");
     if (panelCumpl) {
       const borderColors = {
@@ -121,8 +121,15 @@ async function loadMachineData() {
         medium: "rgba(255,159,10,0.18)",
         high:   "rgba(0,255,102,0.18)"
       };
+      const titleGradients = {
+        low:    "linear-gradient(90deg,#c0392b 0%,#ff6b6b 100%)",
+        medium: "linear-gradient(90deg,#c07000 0%,#ffb830 100%)",
+        high:   "linear-gradient(90deg,#007a33 0%,#00e05a 100%)"
+      };
       panelCumpl.style.borderColor = borderColors[level] || "rgba(217,179,0,0.45)";
       panelCumpl.style.boxShadow   = `0 0 18px ${glowColors[level] || "transparent"}`;
+      const cumplTitle = panelCumpl.querySelector(".panel-title");
+      if (cumplTitle) cumplTitle.style.background = titleGradients[level] || "linear-gradient(90deg,#D9B300 0%,#ffdf5d 100%)";
     }
 
     // =========================
@@ -174,7 +181,7 @@ async function loadMachineData() {
       tiempoMicroDeltaEl.classList.add(tiempoDeltaSeg > 0 ? "positive" : tiempoDeltaSeg < 0 ? "negative" : "");
     }
 
-    // ── Panel border color: Microparos ──
+    // ── Panel border + title color: Microparos ──
     const panelMicro = document.getElementById("panelMicroparos");
     if (panelMicro) {
       let microLevel;
@@ -196,8 +203,16 @@ async function loadMachineData() {
         medium: "rgba(255,159,10,0.18)",
         high:   "rgba(0,255,102,0.18)"
       };
+      const microTitleGradients = {
+        none:   "linear-gradient(90deg,#D9B300 0%,#ffdf5d 100%)",
+        low:    "linear-gradient(90deg,#c0392b 0%,#ff6b6b 100%)",
+        medium: "linear-gradient(90deg,#c07000 0%,#ffb830 100%)",
+        high:   "linear-gradient(90deg,#007a33 0%,#00e05a 100%)"
+      };
       panelMicro.style.borderColor = microBorderColors[microLevel];
       panelMicro.style.boxShadow   = `0 0 18px ${microGlowColors[microLevel]}`;
+      const microTitle = panelMicro.querySelector(".panel-title");
+      if (microTitle) microTitle.style.background = microTitleGradients[microLevel];
     }
 
     // =========================
