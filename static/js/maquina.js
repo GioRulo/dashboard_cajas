@@ -290,7 +290,7 @@ async function loadMachineData() {
       disponibilidad: safeNum(m.disponibilidad),
       eficiencia:     safeNum(m.rendimiento),
       calidad:        safeNum(m.calidad),
-      velProm:        safeNum(m.velocidadPromedioCorrida),
+      velProm:        safeNum(m.velocidadPromedioCorridaRaw ?? m.velocidadPromedioCorrida),
       microActual:    safeNum(m.microparosActual),
       parosHora:      safeNum(m.parosPorHoraActual)
     });
@@ -313,7 +313,7 @@ async function loadMachineData() {
     setTrendArrow("trendDisp",      safeNum(m.disponibilidad),          r?.disponibilidad, false);
     setTrendArrow("trendEfic",      safeNum(m.rendimiento),             r?.eficiencia,     false);
     setTrendArrow("trendCalidad",   safeNum(m.calidad),                 r?.calidad,        false);
-    setTrendArrow("trendVelProm",   safeNum(m.velocidadPromedioCorrida),r?.velProm,        false);
+    setTrendArrow("trendVelProm",   safeNum(m.velocidadPromedioCorridaRaw ?? m.velocidadPromedioCorrida), r?.velProm, false);
     setTrendArrow("trendMicro",     safeNum(m.microparosActual),        r?.microActual,    true);
     setTrendArrow("trendParosHora", safeNum(m.parosPorHoraActual),      r?.parosHora,      true);
 
