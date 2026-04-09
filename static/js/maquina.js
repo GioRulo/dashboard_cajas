@@ -108,6 +108,23 @@ async function loadMachineData() {
       levelClasses.forEach((c) => velObjetivoCardEl.classList.remove(c));
     }
 
+    // ── Panel border color: Cumplimiento Velocidad ──
+    const panelCumpl = document.getElementById("panelCumplimiento");
+    if (panelCumpl) {
+      const borderColors = {
+        low:    "rgba(255,59,48,0.85)",
+        medium: "rgba(255,159,10,0.85)",
+        high:   "rgba(0,255,102,0.85)"
+      };
+      const glowColors = {
+        low:    "rgba(255,59,48,0.18)",
+        medium: "rgba(255,159,10,0.18)",
+        high:   "rgba(0,255,102,0.18)"
+      };
+      panelCumpl.style.borderColor = borderColors[level] || "rgba(217,179,0,0.45)";
+      panelCumpl.style.boxShadow   = `0 0 18px ${glowColors[level] || "transparent"}`;
+    }
+
     // =========================
     // MICROPAROS ACTUAL vs BENCHMARK
     // =========================
@@ -155,6 +172,32 @@ async function loadMachineData() {
       tiempoMicroDeltaEl.textContent = tiempoDeltaTexto;
       tiempoMicroDeltaEl.className = "delta-status";
       tiempoMicroDeltaEl.classList.add(tiempoDeltaSeg > 0 ? "positive" : tiempoDeltaSeg < 0 ? "negative" : "");
+    }
+
+    // ── Panel border color: Microparos ──
+    const panelMicro = document.getElementById("panelMicroparos");
+    if (panelMicro) {
+      let microLevel;
+      if (benchMicro === 0) {
+        microLevel = actualMicro === 0 ? "none" : "low";
+      } else {
+        const ratio = actualMicro / benchMicro;
+        microLevel = ratio <= 1 ? "high" : ratio <= 1.2 ? "medium" : "low";
+      }
+      const microBorderColors = {
+        none:   "rgba(217,179,0,0.45)",
+        low:    "rgba(255,59,48,0.85)",
+        medium: "rgba(255,159,10,0.85)",
+        high:   "rgba(0,255,102,0.85)"
+      };
+      const microGlowColors = {
+        none:   "transparent",
+        low:    "rgba(255,59,48,0.18)",
+        medium: "rgba(255,159,10,0.18)",
+        high:   "rgba(0,255,102,0.18)"
+      };
+      panelMicro.style.borderColor = microBorderColors[microLevel];
+      panelMicro.style.boxShadow   = `0 0 18px ${microGlowColors[microLevel]}`;
     }
 
     // =========================
