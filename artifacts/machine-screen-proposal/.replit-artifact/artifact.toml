@@ -1,0 +1,22 @@
+kind = "design"
+previewPath = "/preview/MachinaDashboard"
+title = "Propuesta Visual: Pantalla Máquina"
+version = "1.0.0"
+id = "artifacts/machine-screen-proposal"
+router = "path"
+
+[[integratedSkills]]
+name = "mockup-sandbox"
+version = "1.0.0"
+
+[[services]]
+name = "Component Preview Server"
+paths = [ "/" ]
+localPort = 25542
+
+[services.development]
+run = "npm run dev"
+
+[services.env]
+PORT = "25542"
+BASE_PATH = "/"
