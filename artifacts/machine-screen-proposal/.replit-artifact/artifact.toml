@@ -11,7 +11,7 @@ version = "1.0.0"
 
 [[services]]
 name = "Component Preview Server"
-paths = [ "/" ]
+paths = [ "/preview" ]
 localPort = 25542
 
 [services.development]

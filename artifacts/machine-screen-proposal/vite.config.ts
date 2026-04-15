@@ -63,6 +63,27 @@ export default defineConfig({
       strict: true,
       deny: ["**/.*"],
     },
+    proxy: {
+      "/": {
+        target: "http://localhost:5000",
+        changeOrigin: true,
+        bypass(req) {
+          const url = req.url || "/";
+          if (
+            url.startsWith("/preview") ||
+            url.startsWith("/@") ||
+            url.startsWith("/node_modules") ||
+            url.startsWith("/src") ||
+            url.startsWith("/__vite") ||
+            url.startsWith("/assets") ||
+            url.startsWith("/__replco")
+          ) {
+            return url;
+          }
+          return null;
+        },
+      },
+    },
   },
   preview: {
     port,
