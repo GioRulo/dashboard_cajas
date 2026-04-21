@@ -41,3 +41,10 @@ externalPort = 3000
 [deployment]
 deploymentTarget = "vm"
 run = ["bash", "start.sh"]
+
+[userenv]
+
+[userenv.shared]
+SSH_TUNNEL_HOST = "52.190.27.121"
+SSH_TUNNEL_USER = "azureuser"
+USE_SSH_TUNNEL = "true"

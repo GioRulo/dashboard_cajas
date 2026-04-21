@@ -38,18 +38,27 @@ def get_raw_settings() -> dict:
 
 
 def get_conn_str() -> str:
-    server   = get_setting("db", "server",   "AZURE_SQL_SERVER")
     database = get_setting("db", "database", "AZURE_SQL_DB")
     user     = get_setting("db", "user",     "AZURE_SQL_USER")
     password = get_setting("db", "password", "AZURE_SQL_PASS")
+
+    if os.getenv("USE_SSH_TUNNEL", "").lower() == "true":
+        server  = "127.0.0.1"
+        encrypt = "yes"
+        trust   = "yes"
+    else:
+        server  = get_setting("db", "server", "AZURE_SQL_SERVER")
+        encrypt = "yes"
+        trust   = "no"
+
     return (
         "DRIVER={ODBC Driver 18 for SQL Server};"
         f"SERVER=tcp:{server},1433;"
         f"DATABASE={database};"
         f"UID={user};"
         f"PWD={password};"
-        "Encrypt=yes;"
-        "TrustServerCertificate=no;"
+        f"Encrypt={encrypt};"
+        f"TrustServerCertificate={trust};"
         "Connection Timeout=10;"
     )
 

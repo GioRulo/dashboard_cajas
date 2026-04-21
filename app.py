@@ -2163,10 +2163,67 @@ def config_save_settings():
 
 
 # =========================
+# SSH TUNNEL
+# =========================
+
+_ssh_tunnel = None
+
+def start_ssh_tunnel():
+    global _ssh_tunnel
+    if os.getenv("USE_SSH_TUNNEL", "").lower() != "true":
+        return
+
+    host     = os.getenv("SSH_TUNNEL_HOST", "")
+    user     = os.getenv("SSH_TUNNEL_USER", "")
+    password = os.getenv("SSH_TUNNEL_PASS", "")
+
+    if not host or not user or not password:
+        logger.warning("SSH tunnel activado pero faltan SSH_TUNNEL_HOST / SSH_TUNNEL_USER / SSH_TUNNEL_PASS")
+        return
+
+    from config import get_setting
+    sql_server = get_setting("db", "server", "AZURE_SQL_SERVER")
+
+    try:
+        from sshtunnel import SSHTunnelForwarder
+        logger.info(f"Iniciando túnel SSH: {host} → {sql_server}:1433")
+        tunnel = SSHTunnelForwarder(
+            (host, 22),
+            ssh_username=user,
+            ssh_password=password,
+            remote_bind_address=(sql_server, 1433),
+            local_bind_address=("127.0.0.1", 1433),
+            set_keepalive=30,
+        )
+        tunnel.start()
+        _ssh_tunnel = tunnel
+        logger.info(f"Túnel SSH activo en 127.0.0.1:1433 → {sql_server}:1433")
+
+        def watchdog():
+            import time as _time
+            while True:
+                _time.sleep(30)
+                if not tunnel.is_active:
+                    logger.warning("Túnel SSH caído, reconectando...")
+                    try:
+                        tunnel.restart()
+                        logger.info("Túnel SSH reconectado.")
+                    except Exception as e:
+                        logger.error(f"Error reconectando túnel SSH: {e}")
+
+        t = threading.Thread(target=watchdog, daemon=True)
+        t.start()
+
+    except Exception as e:
+        logger.error(f"No se pudo iniciar el túnel SSH: {e}")
+
+
+# =========================
 # MAIN
 # =========================
 
 if __name__ == "__main__":
+    start_ssh_tunnel()
     start_background_updater()
     start_ai_loop()
     from waitress import serve
