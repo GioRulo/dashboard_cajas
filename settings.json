@@ -1,9 +1,9 @@
 {
   "db": {
     "server": "sr-sql-boxconnect-admin-prod.database.windows.net",
-    "database": "db-coresba-prod",
-    "user": "UserCoresBA",
-    "password": "C@re5BA$_02"
+    "database": "db-ipsl-prod",
+    "user": "Reportes25",
+    "password": "R3pOrT$@ra"
   },
   "ai": {
     "api_key": "",

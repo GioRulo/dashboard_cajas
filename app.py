@@ -2282,6 +2282,7 @@ class _SOCKS5Handler(_socketserver.StreamRequestHandler):
 
 class _SOCKS5Server(_socketserver.ThreadingTCPServer):
     allow_reuse_address = True
+    allow_reuse_port = True
     daemon_threads = True
 
     def __init__(self, transport, port):
@@ -2334,8 +2335,23 @@ def start_ssh_tunnel():
         transport = ssh.get_transport()
         transport.set_keepalive(30)
 
-        # Start the SOCKS5 proxy server
-        srv = _SOCKS5Server(transport, _SSH_SOCKS5_PORT)
+        # Start the SOCKS5 proxy server (retry once if port is busy)
+        srv = None
+        for attempt in range(2):
+            try:
+                srv = _SOCKS5Server(transport, _SSH_SOCKS5_PORT)
+                break
+            except OSError as e:
+                if attempt == 0 and e.errno == 98:  # Address already in use
+                    _log.warning(f"Puerto {_SSH_SOCKS5_PORT} ocupado, liberando...")
+                    import subprocess as _sp
+                    _sp.run(["fuser", "-k", f"{_SSH_SOCKS5_PORT}/tcp"],
+                            capture_output=True)
+                    import time as _t2; _t2.sleep(0.5)
+                else:
+                    raise
+        if srv is None:
+            raise OSError(f"No se pudo bindear puerto {_SSH_SOCKS5_PORT}")
         t = threading.Thread(target=srv.serve_forever, daemon=True)
         t.start()
         _log.info(f"SSH SOCKS5 proxy activo en 127.0.0.1:{_SSH_SOCKS5_PORT}")
