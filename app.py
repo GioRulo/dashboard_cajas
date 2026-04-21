@@ -1,13 +1,7 @@
 import os
 
-# Configure ODBC driver search path before importing pyodbc
-# ODBCSYSINI must point to the directory containing odbcinst.ini
-_odbc_sys_dir = os.path.expanduser("~/.odbc")
-if os.path.exists(os.path.join(_odbc_sys_dir, "odbcinst.ini")):
-    os.environ.setdefault("ODBCSYSINI", _odbc_sys_dir)
-
 from flask import Flask, jsonify, render_template, send_from_directory, abort, request, session, redirect, url_for
-import pyodbc
+import pytds
 import time
 from datetime import datetime, date, timedelta
 from dotenv import load_dotenv
@@ -16,13 +10,14 @@ from services.ai_providers import chat
 
 load_dotenv(override=True)
 
-from config import CONN_STR, get_conn_str, get_setting, save_settings, get_raw_settings, _load as reload_settings_cache
+from config import CONN_STR, get_conn_str, get_conn_params, get_setting, save_settings, get_raw_settings, _load as reload_settings_cache
 
 import csv
 import json
 import shutil
 import logging
 import threading
+import socket
 import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from logging.handlers import TimedRotatingFileHandler
@@ -142,7 +137,17 @@ def get_public_ip():
 # =========================
 
 def get_connection():
-    return pyodbc.connect(get_conn_str(), timeout=10)
+    p = get_conn_params()
+    return pytds.connect(
+        server=p["server"],
+        database=p["database"],
+        user=p["user"],
+        password=p["password"],
+        port=p["port"],
+        login_timeout=p["login_timeout"],
+        cafile=p.get("cafile"),
+        validate_host=p.get("validate_host", False),
+    )
 
 
 def get_machines_from_db():
@@ -853,6 +858,16 @@ LEFT JOIN MicroparosBenchmark MB
 """
 
 
+def _advance_to_resultset(cur):
+    """Advance pytds cursor past non-result-set statements (e.g. DECLARE)."""
+    while cur.description is None:
+        try:
+            if not cur.nextset():
+                break
+        except Exception:
+            break
+
+
 def fetch_snapshot_all():
     """
     Regresa: { idMaquina: {col: val, ...}, ... }
@@ -863,6 +878,9 @@ def fetch_snapshot_all():
     try:
         cur = conn.cursor()
         cur.execute(SNAPSHOT_SQL)
+        _advance_to_resultset(cur)
+        if cur.description is None:
+            return {}, round((time.time() - t0) * 1000, 2)
         cols = [c[0] for c in cur.description]
         out = {}
         for row in cur.fetchall():
@@ -2163,13 +2181,136 @@ def config_save_settings():
 
 
 # =========================
-# SSH TUNNEL
+# SSH SOCKS5 TUNNEL
+# =========================
+#
+# Instead of a fixed port-forward, we set up an SSH connection and run
+# a tiny SOCKS5 server on localhost that tunnels any host:port through
+# the SSH transport via direct-tcpip channels.  This means BOTH the
+# Azure SQL Gateway (port 1433) AND any dynamically-redirected backend
+# worker (e.g. port 11026) flow through the VM's IP.
+#
+# We then monkey-patch socket.create_connection so that pytds
+# connections to *.database.windows.net are routed through SOCKS5.
 # =========================
 
-_ssh_tunnel = None
+import socketserver as _socketserver
+import struct as _struct
+import select as _sel_mod
+
+_SSH_SOCKS5_PORT = 1081
+_ssh_client = None
+
+class _SOCKS5Handler(_socketserver.StreamRequestHandler):
+    """Minimal SOCKS5 server handler forwarding via SSH direct-tcpip."""
+
+    def handle(self):
+        _log = logging.getLogger("dashboard")
+        transport = self.server.ssh_transport
+        client = self.connection
+        chan = None
+        try:
+            # ---- auth negotiation ----
+            hdr = client.recv(2)
+            if len(hdr) < 2:
+                return
+            nmethods = hdr[1]
+            client.recv(nmethods)
+            client.sendall(b'\x05\x00')  # no auth required
+
+            # ---- CONNECT request ----
+            req = client.recv(4)
+            if len(req) < 4:
+                return
+            atyp = req[3]
+            if atyp == 1:       # IPv4
+                host = socket.inet_ntoa(client.recv(4))
+            elif atyp == 3:     # domain
+                length = client.recv(1)[0]
+                host = client.recv(length).decode('utf-8', errors='replace')
+            elif atyp == 4:     # IPv6
+                host = socket.inet_ntop(socket.AF_INET6, client.recv(16))
+            else:
+                client.sendall(b'\x05\x08\x00\x01\x00\x00\x00\x00\x00\x00')
+                return
+            port = _struct.unpack('!H', client.recv(2))[0]
+
+            _log.debug(f"SOCKS5 CONNECT → {host}:{port}")
+
+            # ---- open SSH channel ----
+            try:
+                chan = transport.open_channel(
+                    'direct-tcpip', (host, port), ('127.0.0.1', 0)
+                )
+            except Exception as exc:
+                _log.warning(f"SOCKS5 channel open failed: {exc}")
+                client.sendall(b'\x05\x05\x00\x01\x00\x00\x00\x00\x00\x00')
+                return
+
+            client.sendall(b'\x05\x00\x00\x01\x00\x00\x00\x00\x00\x00')
+
+            # ---- relay data ----
+            while True:
+                try:
+                    r, _, _ = _sel_mod.select([client, chan], [], [], 60)
+                except Exception:
+                    break
+                if not r:
+                    break
+                if client in r:
+                    data = client.recv(65536)
+                    if not data:
+                        break
+                    chan.sendall(data)
+                if chan in r:
+                    try:
+                        data = chan.recv(65536)
+                    except Exception:
+                        break
+                    if not data:
+                        break
+                    client.sendall(data)
+        except Exception as exc:
+            _log.debug(f"SOCKS5 handler error: {exc}")
+        finally:
+            if chan:
+                try:
+                    chan.close()
+                except Exception:
+                    pass
+
+
+class _SOCKS5Server(_socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(self, transport, port):
+        self.ssh_transport = transport
+        super().__init__(('127.0.0.1', port), _SOCKS5Handler)
+
+
+# Preserve the original socket.create_connection before patching
+_orig_create_conn = socket.create_connection
+
+
+def _db_create_connection(address, timeout=None, source_address=None, **kw):
+    """Route *.database.windows.net connections through the SSH SOCKS5 proxy."""
+    host, port = address
+    if isinstance(host, str) and host.endswith('.database.windows.net'):
+        import socks as _pysocks
+        s = _pysocks.socksocket()
+        s.set_proxy(_pysocks.SOCKS5, '127.0.0.1', _SSH_SOCKS5_PORT)
+        if timeout is not None:
+            s.settimeout(timeout)
+        s.connect((host, port))
+        return s
+    return _orig_create_conn(address, timeout, source_address, **kw)
+
 
 def start_ssh_tunnel():
-    global _ssh_tunnel
+    global _ssh_client
+    _log = logging.getLogger("dashboard")
+
     if os.getenv("USE_SSH_TUNNEL", "").lower() != "true":
         return
 
@@ -2178,44 +2319,49 @@ def start_ssh_tunnel():
     password = os.getenv("SSH_TUNNEL_PASS", "")
 
     if not host or not user or not password:
-        logger.warning("SSH tunnel activado pero faltan SSH_TUNNEL_HOST / SSH_TUNNEL_USER / SSH_TUNNEL_PASS")
+        _log.warning("SSH tunnel: faltan SSH_TUNNEL_HOST / SSH_TUNNEL_USER / SSH_TUNNEL_PASS")
         return
 
-    from config import get_setting
-    sql_server = get_setting("db", "server", "AZURE_SQL_SERVER")
+    _log.info(f"Iniciando túnel SSH SOCKS5: {host}")
 
     try:
-        from sshtunnel import SSHTunnelForwarder
-        logger.info(f"Iniciando túnel SSH: {host} → {sql_server}:1433")
-        tunnel = SSHTunnelForwarder(
-            (host, 22),
-            ssh_username=user,
-            ssh_password=password,
-            remote_bind_address=(sql_server, 1433),
-            local_bind_address=("127.0.0.1", 1433),
-            set_keepalive=30,
-        )
-        tunnel.start()
-        _ssh_tunnel = tunnel
-        logger.info(f"Túnel SSH activo en 127.0.0.1:1433 → {sql_server}:1433")
+        import paramiko as _paramiko
 
-        def watchdog():
-            import time as _time
-            while True:
-                _time.sleep(30)
-                if not tunnel.is_active:
-                    logger.warning("Túnel SSH caído, reconectando...")
-                    try:
-                        tunnel.restart()
-                        logger.info("Túnel SSH reconectado.")
-                    except Exception as e:
-                        logger.error(f"Error reconectando túnel SSH: {e}")
+        ssh = _paramiko.SSHClient()
+        ssh.set_missing_host_key_policy(_paramiko.AutoAddPolicy())
+        ssh.connect(host, port=22, username=user, password=password, timeout=15)
+        _ssh_client = ssh
+        transport = ssh.get_transport()
+        transport.set_keepalive(30)
 
-        t = threading.Thread(target=watchdog, daemon=True)
+        # Start the SOCKS5 proxy server
+        srv = _SOCKS5Server(transport, _SSH_SOCKS5_PORT)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
         t.start()
+        _log.info(f"SSH SOCKS5 proxy activo en 127.0.0.1:{_SSH_SOCKS5_PORT}")
 
-    except Exception as e:
-        logger.error(f"No se pudo iniciar el túnel SSH: {e}")
+        # Patch Python socket so pytds routes *.database.windows.net via SOCKS5
+        socket.create_connection = _db_create_connection
+        _log.info("socket.create_connection parcheado para *.database.windows.net → SOCKS5")
+
+        # Watchdog: reconnect if SSH drops
+        def watchdog():
+            import time as _t
+            while True:
+                _t.sleep(30)
+                if not transport.is_active():
+                    _log.warning("SSH caído, reconectando...")
+                    try:
+                        ssh.connect(host, port=22, username=user,
+                                    password=password, timeout=15)
+                        _log.info("SSH reconectado.")
+                    except Exception as exc:
+                        _log.error(f"Error reconectando SSH: {exc}")
+
+        threading.Thread(target=watchdog, daemon=True).start()
+
+    except Exception as exc:
+        _log.error(f"No se pudo iniciar el túnel SSH: {exc}")
 
 
 # =========================

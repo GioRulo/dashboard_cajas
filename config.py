@@ -42,12 +42,11 @@ def get_conn_str() -> str:
     user     = get_setting("db", "user",     "AZURE_SQL_USER")
     password = get_setting("db", "password", "AZURE_SQL_PASS")
 
+    server  = get_setting("db", "server", "AZURE_SQL_SERVER")
     if os.getenv("USE_SSH_TUNNEL", "").lower() == "true":
-        server  = "127.0.0.1"
         encrypt = "yes"
         trust   = "yes"
     else:
-        server  = get_setting("db", "server", "AZURE_SQL_SERVER")
         encrypt = "yes"
         trust   = "no"
 
@@ -61,6 +60,23 @@ def get_conn_str() -> str:
         f"TrustServerCertificate={trust};"
         "Connection Timeout=10;"
     )
+
+
+def get_conn_params() -> dict:
+    """Return connection parameters as a dict for pytds (pure-Python TDS driver)."""
+    import ssl as _ssl
+    _paths = _ssl.get_default_verify_paths()
+    _cafile = _paths.cafile or _paths.openssl_cafile or "/etc/ssl/certs/ca-certificates.crt"
+    return {
+        "server":        get_setting("db", "server",   "AZURE_SQL_SERVER"),
+        "database":      get_setting("db", "database", "AZURE_SQL_DB"),
+        "user":          get_setting("db", "user",     "AZURE_SQL_USER"),
+        "password":      get_setting("db", "password", "AZURE_SQL_PASS"),
+        "port":          1433,
+        "login_timeout": 10,
+        "cafile":        _cafile,
+        "validate_host": False,
+    }
 
 
 _load()

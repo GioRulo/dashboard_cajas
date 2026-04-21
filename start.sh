@@ -27,8 +27,27 @@ EOF
     echo "[start.sh] odbcinst.ini creado."
 fi
 
+# --- Configurar DNS override para túnel SSH (si aplica) ---
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+DNS_OVERRIDE_SO="${SCRIPT_DIR}/dns_override.so"
+
+if [ "${USE_SSH_TUNNEL}" = "true" ] && [ -f "$DNS_OVERRIDE_SO" ]; then
+    SQL_SERVER=$(python3 -c "import json,sys; d=json.load(open('${SCRIPT_DIR}/settings.json')); print(d.get('db',{}).get('server',''))" 2>/dev/null || echo "")
+    if [ -n "$SQL_SERVER" ]; then
+        export DNS_OVERRIDE_HOST="$SQL_SERVER"
+        export DNS_OVERRIDE_DEST="127.0.0.1"
+        echo "[start.sh] DNS override: ${SQL_SERVER} → 127.0.0.1"
+    fi
+fi
+
 # --- Arrancar aplicación ---
 echo "[start.sh] Iniciando app..."
 export ODBCSYSINI="$ODBC_INI_DIR"
-export LD_PRELOAD="${OPENSSL_LIB}/libssl.so.3:${OPENSSL_LIB}/libcrypto.so.3"
+
+if [ "${USE_SSH_TUNNEL}" = "true" ] && [ -f "$DNS_OVERRIDE_SO" ]; then
+    export LD_PRELOAD="${DNS_OVERRIDE_SO}:${OPENSSL_LIB}/libssl.so.3:${OPENSSL_LIB}/libcrypto.so.3"
+else
+    export LD_PRELOAD="${OPENSSL_LIB}/libssl.so.3:${OPENSSL_LIB}/libcrypto.so.3"
+fi
+
 exec python app.py
