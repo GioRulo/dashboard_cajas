@@ -257,7 +257,10 @@ SELECT
     ISNULL(CA.corridaFabricado, 0) AS corridaFabricado,
 
     ISNULL(MPA.microparosActual, 0) AS microparosActual,
-    ISNULL(MPA.tiempoMicroparosActualSeg, 0) AS tiempoMicroparosActualSeg
+    ISNULL(MPA.tiempoMicroparosActualSeg, 0) AS tiempoMicroparosActualSeg,
+
+    ISNULL(CT.totalComidaTurnoSeg, 0) AS totalComidaTurnoSeg,
+    ISNULL(CC.comidaCorridaSeg, 0) AS comidaCorridaSeg
 
 FROM BaseMaquinas BM
 LEFT JOIN TurnoActivo TA ON TA.idMaquina = BM.idMaquina
@@ -298,6 +301,27 @@ OUTER APPLY (
     WHERE TM.idCorrida = CA.idCorridaActual
       AND PxM.nombreParo = 'Producción'
 ) MPA
+
+-- Tiempo de comida del turno completo (para descontarlo del tiempo muerto)
+OUTER APPLY (
+    SELECT
+        ISNULL(SUM(DATEDIFF(SECOND, 0, ISNULL(TM2.tiempoMuerto, '00:00:00'))), 0) AS totalComidaTurnoSeg
+    FROM Produccion.HistorialCorridas HC2
+    INNER JOIN Produccion.TiemposMuertos TM2 ON TM2.idCorrida = HC2.idCorrida
+    INNER JOIN Administracion.ParosXMaquina PxM2 ON TM2.idParoXMaquina = PxM2.id
+    WHERE HC2.idHTurno = TA.idTurno
+      AND LOWER(PxM2.nombreParo) = 'comida'
+) CT
+
+-- Tiempo de comida de la corrida activa (para ajustar el promedio de velocidad)
+OUTER APPLY (
+    SELECT
+        ISNULL(SUM(DATEDIFF(SECOND, 0, ISNULL(TM3.tiempoMuerto, '00:00:00'))), 0) AS comidaCorridaSeg
+    FROM Produccion.TiemposMuertos TM3
+    INNER JOIN Administracion.ParosXMaquina PxM3 ON TM3.idParoXMaquina = PxM3.id
+    WHERE TM3.idCorrida = CA.idCorridaActual
+      AND LOWER(PxM3.nombreParo) = 'comida'
+) CC
 
 ORDER BY BM.nombre;
 """
@@ -512,7 +536,7 @@ CorridaActual AS (
         ON TA.idMaquina = M.idMaquina
     WHERE HC.fechaFin IS NULL
       AND HC.fechaInicio >= DATEADD(DAY, -3, GETDATE())
-      AND M.idMaquina = ?
+      AND M.idMaquina = %s
 ),
 
 ActualConParte AS (
@@ -708,7 +732,7 @@ CorridaActual AS (
         ON TA.idMaquina = M.idMaquina
     WHERE HC.fechaFin IS NULL
       AND HC.fechaInicio >= DATEADD(DAY, -3, GETDATE())
-      AND M.idMaquina = ?
+      AND M.idMaquina = %s
 ),
 
 ActualConParte AS (
@@ -944,7 +968,7 @@ def fetch_target_speed_for_machine(machine_id: int):
     conn = get_connection()
     try:
         cur = conn.cursor()
-        cur.execute(TARGET_SPEED_SQL_ONE, machine_id)
+        cur.execute(TARGET_SPEED_SQL_ONE, (machine_id,))
         cols = [c[0] for c in cur.description]
         row = cur.fetchone()
 
@@ -974,7 +998,7 @@ def fetch_microparos_benchmark_for_machine(machine_id: int):
     conn = get_connection()
     try:
         cur = conn.cursor()
-        cur.execute(MICROPAROS_BENCHMARK_SQL_ONE, machine_id)
+        cur.execute(MICROPAROS_BENCHMARK_SQL_ONE, (machine_id,))
         cols = [c[0] for c in cur.description]
         row = cur.fetchone()
 
@@ -1138,7 +1162,10 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
     # 4) Datos de turno desde snapshot
     total_fab = int(snap_row.get("totalFabricado") or 0)
     merma = int(snap_row.get("totalMerma") or 0)
-    muerto_seg = int(snap_row.get("totalMuertoSeg") or 0)
+    comida_turno_seg = int(snap_row.get("totalComidaTurnoSeg") or 0)
+    comida_corrida_seg = int(snap_row.get("comidaCorridaSeg") or 0)
+    # Descuenta tiempo de comida del tiempo muerto (no debe penalizar la máquina)
+    muerto_seg = max(0, int(snap_row.get("totalMuertoSeg") or 0) - comida_turno_seg)
     prod_seg = int(snap_row.get("totalProduccionSeg") or 0)
     cambios = int(snap_row.get("cambios") or 0)
     pzaGolpe = float(snap_row.get("pzaGolpeProm") or 1)
@@ -1167,6 +1194,8 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
 
     if corrida_inicio_dt is not None and corrida_fab > 0:
         seg_corrida = max(0.0, (now - corrida_inicio_dt).total_seconds())
+        # Descontar el tiempo de comida de la corrida: no penaliza la velocidad promedio
+        seg_corrida = max(1.0, seg_corrida - comida_corrida_seg)
         if seg_corrida > 0:
             velocidad_promedio_corrida = round((corrida_fab * 3600.0) / seg_corrida, 0)
 
