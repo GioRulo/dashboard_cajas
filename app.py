@@ -260,7 +260,8 @@ SELECT
     ISNULL(MPA.tiempoMicroparosActualSeg, 0) AS tiempoMicroparosActualSeg,
 
     ISNULL(CT.totalComidaTurnoSeg, 0) AS totalComidaTurnoSeg,
-    ISNULL(CC.comidaCorridaSeg, 0) AS comidaCorridaSeg
+    ISNULL(CC.comidaCorridaSeg, 0) AS comidaCorridaSeg,
+    ISNULL(CB.cambiosBonificadoSeg, 0) AS cambiosBonificadoSeg
 
 FROM BaseMaquinas BM
 LEFT JOIN TurnoActivo TA ON TA.idMaquina = BM.idMaquina
@@ -322,6 +323,26 @@ OUTER APPLY (
     WHERE TM3.idCorrida = CA.idCorridaActual
       AND LOWER(PxM3.nombreParo) = 'comida'
 ) CC
+
+-- Tiempo bonificado por Cambio de modelo: tope de 16 min (960 seg) por corrida, sumado en todo el turno
+OUTER APPLY (
+    SELECT
+        ISNULL(SUM(seg_cap), 0) AS cambiosBonificadoSeg
+    FROM (
+        SELECT
+            IIF(
+                ISNULL(SUM(DATEDIFF(SECOND, 0, ISNULL(TM4.tiempoMuerto, '00:00:00'))), 0) > 960,
+                960,
+                ISNULL(SUM(DATEDIFF(SECOND, 0, ISNULL(TM4.tiempoMuerto, '00:00:00'))), 0)
+            ) AS seg_cap
+        FROM Produccion.HistorialCorridas HC4
+        INNER JOIN Produccion.TiemposMuertos TM4 ON TM4.idCorrida = HC4.idCorrida
+        INNER JOIN Administracion.ParosXMaquina PxM4 ON TM4.idParoXMaquina = PxM4.id
+        WHERE HC4.idHTurno = TA.idTurno
+          AND PxM4.nombreParo = 'Cambio de modelo'
+        GROUP BY HC4.idCorrida
+    ) sub
+) CB
 
 ORDER BY BM.nombre;
 """
@@ -1092,8 +1113,7 @@ def calcular_oee_segundos(
     produccion_seg,
     velocidad_max,
     piezas_por_golpe=1,
-    tiempo_autorizado_cambio=0,
-    cambios=0
+    cambios_bonificado_seg=0
 ):
     if not totalFabricado or int(totalFabricado) <= 0:
         return {"Disponibilidad": 0, "Rendimiento": 0, "Calidad": 0, "OEE": 0}
@@ -1105,12 +1125,9 @@ def calcular_oee_segundos(
     if tiempo_total <= 0 or not velocidad_max or float(velocidad_max) <= 0:
         return {"Disponibilidad": 0, "Rendimiento": 0, "Calidad": 0, "OEE": 0}
 
-    cambios = int(cambios or 0)
-    if tiempo_autorizado_cambio and cambios:
-        autorizado_seg = cambios * int(tiempo_autorizado_cambio) * 60
-        autorizado_seg = min(autorizado_seg, tiempo_muerto)
-        tiempo_muerto -= autorizado_seg
-        tiempo_prod += autorizado_seg
+    autorizado_seg = min(int(cambios_bonificado_seg or 0), tiempo_muerto)
+    tiempo_muerto -= autorizado_seg
+    tiempo_prod += autorizado_seg
 
     disponibilidad = tiempo_prod / tiempo_total
 
@@ -1224,6 +1241,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
 
     # 7) OEE
     velMax = float(snap_row.get("velocidadMax") or m.get("velocidadMax", 0) or 0)
+    cambios_bonificado_seg = int(snap_row.get("cambiosBonificadoSeg") or 0)
     oee = calcular_oee_segundos(
         totalFabricado=total_fab,
         totalMerma=merma,
@@ -1231,8 +1249,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         produccion_seg=prod_seg,
         velocidad_max=velMax,
         piezas_por_golpe=pzaGolpe,
-        tiempo_autorizado_cambio=16,
-        cambios=cambios
+        cambios_bonificado_seg=cambios_bonificado_seg
     )
 
     # 8) Velocidad objetivo / cumplimiento
