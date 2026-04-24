@@ -2255,6 +2255,16 @@ class _SOCKS5Handler(_socketserver.StreamRequestHandler):
         transport = self.server.ssh_transport
         client = self.connection
         chan = None
+        # Si el túnel aún no conectó, rechazar con SOCKS5 error
+        if transport is None or not transport.is_active():
+            try:
+                client.recv(512)
+                client.sendall(b'\x05\x00')
+                client.recv(512)
+                client.sendall(b'\x05\x05\x00\x01\x00\x00\x00\x00\x00\x00')
+            except Exception:
+                pass
+            return
         try:
             # ---- auth negotiation ----
             hdr = client.recv(2)
@@ -2355,6 +2365,12 @@ def _db_create_connection(address, timeout=None, source_address=None, **kw):
 
 
 def start_ssh_tunnel():
+    """
+    Arranca el túnel SSH SOCKS5 en un hilo de background.
+    - Aplica el socket patch de inmediato para que pytds sepa que debe usar SOCKS5.
+    - El hilo de conexión reintenta indefinidamente hasta lograr conectar.
+    - El watchdog detecta caídas y reconecta, actualizando el transport del servidor SOCKS5.
+    """
     global _ssh_client
     _log = logging.getLogger("dashboard")
 
@@ -2369,61 +2385,77 @@ def start_ssh_tunnel():
         _log.warning("SSH tunnel: faltan SSH_TUNNEL_HOST / SSH_TUNNEL_USER / SSH_TUNNEL_PASS")
         return
 
-    _log.info(f"Iniciando túnel SSH SOCKS5: {host}")
+    # Aplicar el socket patch de inmediato; el SOCKS5 rechazará hasta estar listo,
+    # pero pytds tiene retry propio así que no hay pérdida de datos.
+    socket.create_connection = _db_create_connection
+    _log.info("socket.create_connection parcheado para *.database.windows.net → SOCKS5")
 
-    try:
+    def _connect_ssh():
+        """Conecta SSH y devuelve (ssh_client, transport) o lanza excepción."""
         import paramiko as _paramiko
-
         ssh = _paramiko.SSHClient()
         ssh.set_missing_host_key_policy(_paramiko.AutoAddPolicy())
-        ssh.connect(host, port=22, username=user, password=password, timeout=15)
-        _ssh_client = ssh
-        transport = ssh.get_transport()
-        transport.set_keepalive(30)
+        ssh.connect(host, port=22, username=user, password=password, timeout=20)
+        t = ssh.get_transport()
+        t.set_keepalive(10)
+        return ssh, t
 
-        # Start the SOCKS5 proxy server (retry once if port is busy)
+    def _free_port():
+        import subprocess as _sp
+        _sp.run(["fuser", "-k", f"{_SSH_SOCKS5_PORT}/tcp"],
+                capture_output=True)
+        time.sleep(0.5)
+
+    def tunnel_loop():
+        import paramiko as _paramiko
         srv = None
-        for attempt in range(2):
+
+        # ── Levantar servidor SOCKS5 (solo una vez) ──────────────────────────
+        for attempt in range(3):
             try:
-                srv = _SOCKS5Server(transport, _SSH_SOCKS5_PORT)
+                # Necesitamos un transport inicial para construir el servidor;
+                # usamos un transport placeholder None y lo actualizamos después.
+                srv = _SOCKS5Server(None, _SSH_SOCKS5_PORT)
                 break
             except OSError as e:
-                if attempt == 0 and e.errno == 98:  # Address already in use
+                if e.errno == 98 and attempt < 2:
                     _log.warning(f"Puerto {_SSH_SOCKS5_PORT} ocupado, liberando...")
-                    import subprocess as _sp
-                    _sp.run(["fuser", "-k", f"{_SSH_SOCKS5_PORT}/tcp"],
-                            capture_output=True)
-                    import time as _t2; _t2.sleep(0.5)
+                    _free_port()
                 else:
-                    raise
-        if srv is None:
-            raise OSError(f"No se pudo bindear puerto {_SSH_SOCKS5_PORT}")
-        t = threading.Thread(target=srv.serve_forever, daemon=True)
-        t.start()
-        _log.info(f"SSH SOCKS5 proxy activo en 127.0.0.1:{_SSH_SOCKS5_PORT}")
+                    _log.error(f"No se pudo bindear puerto SOCKS5: {e}")
+                    return
 
-        # Patch Python socket so pytds routes *.database.windows.net via SOCKS5
-        socket.create_connection = _db_create_connection
-        _log.info("socket.create_connection parcheado para *.database.windows.net → SOCKS5")
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        _log.info(f"SSH SOCKS5 server escuchando en 127.0.0.1:{_SSH_SOCKS5_PORT}")
 
-        # Watchdog: reconnect if SSH drops
-        def watchdog():
-            import time as _t
-            while True:
-                _t.sleep(30)
-                if not transport.is_active():
-                    _log.warning("SSH caído, reconectando...")
-                    try:
-                        ssh.connect(host, port=22, username=user,
-                                    password=password, timeout=15)
-                        _log.info("SSH reconectado.")
-                    except Exception as exc:
-                        _log.error(f"Error reconectando SSH: {exc}")
+        # ── Loop de conexión / reconexión ────────────────────────────────────
+        current_transport = None
+        while True:
+            # Verificar si el transport actual sigue activo
+            if current_transport is not None and current_transport.is_active():
+                time.sleep(10)
+                continue
 
-        threading.Thread(target=watchdog, daemon=True).start()
+            if current_transport is not None:
+                _log.warning("SSH caído, reconectando...")
+            else:
+                _log.info(f"Conectando SSH → {host}...")
 
-    except Exception as exc:
-        _log.error(f"No se pudo iniciar el túnel SSH: {exc}")
+            for intento in range(999):
+                try:
+                    ssh, new_transport = _connect_ssh()
+                    global _ssh_client
+                    _ssh_client = ssh
+                    srv.ssh_transport = new_transport   # actualiza el server en caliente
+                    current_transport = new_transport
+                    _log.info(f"SSH {'reconectado' if intento > 0 else 'conectado'} OK.")
+                    break
+                except Exception as exc:
+                    wait = min(30, 5 * (intento + 1))
+                    _log.error(f"SSH intento {intento+1} falló: {exc}. Reintentando en {wait}s...")
+                    time.sleep(wait)
+
+    threading.Thread(target=tunnel_loop, daemon=True, name="ssh-tunnel").start()
 
 
 # =========================
