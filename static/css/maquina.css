@@ -801,13 +801,9 @@ h1 {
   border-radius: 8px;
   overflow: hidden;
 }
-.panel-setup.setup-ok {
-  background: rgba(0, 200, 83, 0.08);
-  border-color: rgba(0, 200, 83, 0.45);
-}
-.panel-setup.setup-mal {
-  background: rgba(198, 40, 40, 0.08);
-  border-color: rgba(198, 40, 40, 0.45);
+.setup-total-delta-row {
+  text-align: center;
+  padding: 0.2vw 0 0.1vw;
 }
 
 .setup-content {

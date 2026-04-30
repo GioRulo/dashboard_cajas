@@ -386,12 +386,24 @@ async function loadMachineData() {
       const hasSetupData = tieneP75 && (cambioP75Seg > 0 || ajusteP75Seg > 0);
       panelSetup.style.display = hasSetupData ? "block" : "none";
 
-      // Color del recuadro: verde si suma actual < suma P75, rojo si mayor
-      panelSetup.classList.remove("setup-ok", "setup-mal");
-      if (hasSetupData) {
+      // Delta total cambio+ajuste: texto coloreado estilo microparos
+      const setupTotalDeltaEl = document.getElementById("setupTotalDelta");
+      if (setupTotalDeltaEl && hasSetupData) {
         const sumActSeg = cambioActSeg + ajusteActSeg;
         const sumP75Seg = cambioP75Seg + ajusteP75Seg;
-        panelSetup.classList.add(sumActSeg <= sumP75Seg ? "setup-ok" : "setup-mal");
+        const diffSeg   = Math.abs(sumActSeg - sumP75Seg);
+        const mm = Math.floor(diffSeg / 60);
+        const ss = String(Math.floor(diffSeg % 60)).padStart(2, "0");
+        const diffFmt = mm > 0 ? `${mm}:${ss} min` : `${Math.floor(diffSeg)} seg`;
+        if (sumActSeg <= sumP75Seg) {
+          setupTotalDeltaEl.className = "delta-status negative";
+          setupTotalDeltaEl.textContent = diffSeg === 0 ? "Igual a la meta" : `${diffFmt} bajo meta P75`;
+        } else {
+          setupTotalDeltaEl.className = "delta-status positive";
+          setupTotalDeltaEl.textContent = `${diffFmt} sobre meta P75`;
+        }
+      } else if (setupTotalDeltaEl) {
+        setupTotalDeltaEl.textContent = "";
       }
 
       if (hasSetupData) {
