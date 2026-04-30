@@ -845,6 +845,12 @@ h1 {
 .setup-actual {
   background: linear-gradient(90deg, #ffffff 0%, #cccccc 100%);
 }
+.setup-actual.bajo {
+  background: linear-gradient(90deg, #00c853 0%, #00FF66 100%);
+}
+.setup-actual.alto {
+  background: linear-gradient(90deg, #c62828 0%, #FF3B30 100%);
+}
 
 .setup-p75 {
   background: linear-gradient(90deg, #F5A623 0%, #FFBD4A 100%);

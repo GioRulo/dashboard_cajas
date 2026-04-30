@@ -367,7 +367,12 @@ async function loadMachineData() {
         const cambioP75Time    = document.getElementById("cambioP75Time");
         const cambioDeltaEl    = document.getElementById("cambioDelta");
         const maxCambio = Math.max(cambioActSeg, cambioP75Seg, 1);
-        if (cambioActualFill) cambioActualFill.style.width = `${Math.min((cambioActSeg / maxCambio) * 100, 100)}%`;
+        if (cambioActualFill) {
+          cambioActualFill.style.width = `${Math.min((cambioActSeg / maxCambio) * 100, 100)}%`;
+          cambioActualFill.className = "setup-bar-fill setup-actual";
+          if (cambioActSeg > cambioP75Seg + 10)      cambioActualFill.classList.add("alto");
+          else if (cambioActSeg < cambioP75Seg - 10) cambioActualFill.classList.add("bajo");
+        }
         if (cambioP75Fill)    cambioP75Fill.style.width    = `${Math.min((cambioP75Seg / maxCambio) * 100, 100)}%`;
         if (cambioActualTime) cambioActualTime.textContent = m.cambioCorridaFmt || "00:00:00";
         if (cambioP75Time)    cambioP75Time.textContent    = m.cambioP75Fmt    || "00:00:00";
@@ -394,7 +399,12 @@ async function loadMachineData() {
         const ajusteP75Time_   = document.getElementById("ajusteP75Time");
         const ajusteDeltaEl    = document.getElementById("ajusteDelta");
         const maxAjuste = Math.max(ajusteActSeg, ajusteP75Seg, 1);
-        if (ajusteActualFill) ajusteActualFill.style.width = `${Math.min((ajusteActSeg / maxAjuste) * 100, 100)}%`;
+        if (ajusteActualFill) {
+          ajusteActualFill.style.width = `${Math.min((ajusteActSeg / maxAjuste) * 100, 100)}%`;
+          ajusteActualFill.className = "setup-bar-fill setup-actual";
+          if (ajusteActSeg > ajusteP75Seg + 10)      ajusteActualFill.classList.add("alto");
+          else if (ajusteActSeg < ajusteP75Seg - 10) ajusteActualFill.classList.add("bajo");
+        }
         if (ajusteP75Fill_)   ajusteP75Fill_.style.width   = `${Math.min((ajusteP75Seg / maxAjuste) * 100, 100)}%`;
         if (ajusteActualTime) ajusteActualTime.textContent = m.ajusteCorridaFmt || "00:00:00";
         if (ajusteP75Time_)   ajusteP75Time_.textContent   = m.ajusteP75Fmt    || "00:00:00";
