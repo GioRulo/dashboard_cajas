@@ -1420,6 +1420,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
 
     # 7) OEE
     velMax = float(snap_row.get("velocidadMax") or m.get("velocidadMax", 0) or 0)
+    velMaxPzas = velMax * pzaGolpe   # velocidadMax ya en Pzas/Hr
     cambios_bonificado_seg = int(snap_row.get("cambiosBonificadoSeg") or 0)
     oee = calcular_oee_segundos(
         totalFabricado=total_fab,
@@ -1488,7 +1489,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         seg_neto_restante        = seg_neto_total_permitido - seg_neto_actual
         if seg_neto_restante > 0:
             vn = int(round(piezas_falt * 3600.0 / seg_neto_restante))
-            if velMax > 0 and vn > velMax:
+            if velMaxPzas > 0 and vn > velMaxPzas:
                 # Requiere más velocidad de la que la máquina puede dar → no mostrar
                 vel_necesaria_fmt = "--"
             else:
@@ -1587,7 +1588,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "velocidadActualRaw": int(velocidad_piezas_hora),
 
         "velocidadRolling": int(snap_row.get("_velocidadRolling") or 0),
-        "velocidadMaquina": float(snap_row.get("velocidadMaquina") or 0),
+        "velocidadMaquina": float(snap_row.get("velocidadMaquina") or 0) * pzaGolpe,
 
         "velocidadObjetivo": f"{int(velocidad_objetivo_raw):,}",
         "velocidadObjetivoRaw": int(velocidad_objetivo_raw),
@@ -1652,7 +1653,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "velNecesaria":           vel_necesaria,
         "velNecesariaFmt":        vel_necesaria_fmt,
         "velNecAlcanzable":       vel_nec_alcanzable,
-        "velocidadMaxRaw":        int(velMax),
+        "velocidadMaxRaw":        int(velMaxPzas),
         "cambioCorridaSeg":    cambio_corrida_seg,
         "cambioCorridaFmt":    seconds_to_hhmmss(cambio_corrida_seg),
         "ajusteCorridaSeg":    ajuste_corrida_seg,
