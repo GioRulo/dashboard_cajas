@@ -167,15 +167,17 @@ async function loadMachineData() {
     const cantidadTurnoEl = document.getElementById("cantidadTurno");
     if (cantidadTurnoEl) cantidadTurnoEl.textContent = m.cantidadTurno || "0";
 
-    // Velocidad actual: lectura del sensor × pzasGolpe
+    // Velocidad neta (descuenta cambio+ajuste) cuando hay P75; sino vel. promedio
     const velPromCardEl = document.getElementById("velPromCard");
     const velPromLabelEl = document.getElementById("velPromLabel");
     if (velPromCardEl) {
-      const velSensor = Number(m.velocidadMaquina || 0);
-      velPromCardEl.textContent = velSensor > 0
-        ? Math.round(velSensor).toLocaleString("es-MX")
-        : "0";
-      if (velPromLabelEl) velPromLabelEl.textContent = "Vel. actual";
+      if (tieneP75) {
+        velPromCardEl.textContent = m.velNetaCorridaFmt || "0";
+        if (velPromLabelEl) velPromLabelEl.textContent = "Vel. Neta";
+      } else {
+        velPromCardEl.textContent = m.velocidadPromedioCorrida || "0";
+        if (velPromLabelEl) velPromLabelEl.textContent = "Promedio";
+      }
     }
 
     // Objetivo: P75 neto cuando hay datos, sino objetivo histórico
