@@ -4,6 +4,15 @@ let __lastAiTs = "";
 // ── 30-min trend history ───────────────────────────────
 const _trendHistory = [];
 
+// ── Formatea segundos → "HH:MM:SS" ─────────────────────
+function hhmmss(totalSec) {
+  const s = Math.round(Math.abs(totalSec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return [h, m, sec].map(n => String(n).padStart(2, "0")).join(":");
+}
+
 function setTrendArrow(id, current, past, invertGood) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -325,6 +334,88 @@ async function loadMachineData() {
       panelMicro.style.boxShadow   = `0 0 18px ${microGlowColors[microLevel]}`;
       const microTitle = panelMicro.querySelector(".panel-title");
       if (microTitle) microTitle.style.background = microTitleGradients[microLevel];
+    }
+
+    // =========================
+    // PANEL SETUP — Cambio/Ajuste actual vs P75
+    // =========================
+    const panelSetup = document.getElementById("panelSetup");
+    if (panelSetup) {
+      const cambioActSeg = Number(m.cambioCorridaSeg ?? 0);
+      const ajusteActSeg = Number(m.ajusteCorridaSeg ?? 0);
+      const cambioP75Seg = Number(m.cambioP75Seg ?? 0);
+      const ajusteP75Seg = Number(m.ajusteP75Seg ?? 0);
+
+      const hasSetupData = tieneP75 && (cambioP75Seg > 0 || ajusteP75Seg > 0);
+      panelSetup.style.display = hasSetupData ? "block" : "none";
+
+      if (hasSetupData) {
+        // Título con conteo de muestras
+        const setupMuestrasEl = document.getElementById("setupMuestras");
+        if (setupMuestrasEl) setupMuestrasEl.textContent = muestrasP75;
+
+        // Helper: llena barra y tiempo
+        function fillSetupBar(fillId, timeId, actualSeg, p75Seg) {
+          const maxSeg = Math.max(actualSeg, p75Seg, 1);
+          const fillEl = document.getElementById(fillId);
+          const timeEl = document.getElementById(timeId);
+          if (fillEl) fillEl.style.width = `${Math.min((actualSeg / maxSeg) * 100, 100)}%`;
+          if (timeEl) timeEl.textContent = m[timeId.replace("Fill","Time")] ?? "--";
+        }
+
+        // Cambio de modelo
+        const cambioActualFill = document.getElementById("cambioActualFill");
+        const cambioP75Fill    = document.getElementById("cambioP75Fill");
+        const cambioActualTime = document.getElementById("cambioActualTime");
+        const cambioP75Time    = document.getElementById("cambioP75Time");
+        const cambioDeltaEl    = document.getElementById("cambioDelta");
+        const maxCambio = Math.max(cambioActSeg, cambioP75Seg, 1);
+        if (cambioActualFill) cambioActualFill.style.width = `${Math.min((cambioActSeg / maxCambio) * 100, 100)}%`;
+        if (cambioP75Fill)    cambioP75Fill.style.width    = `${Math.min((cambioP75Seg / maxCambio) * 100, 100)}%`;
+        if (cambioActualTime) cambioActualTime.textContent = m.cambioCorridaFmt || "00:00:00";
+        if (cambioP75Time)    cambioP75Time.textContent    = m.cambioP75Fmt    || "00:00:00";
+        if (cambioDeltaEl) {
+          const diff = cambioActSeg - cambioP75Seg;
+          const absFmt = m.cambioDeltaFmt ?? hhmmss(Math.abs(diff));
+          cambioDeltaEl.className = "setup-delta";
+          if (diff < -10) {
+            cambioDeltaEl.textContent = `${hhmmss(Math.abs(diff))} menos que P75`;
+            cambioDeltaEl.classList.add("bajo");
+          } else if (diff > 10) {
+            cambioDeltaEl.textContent = `${hhmmss(Math.abs(diff))} más que P75`;
+            cambioDeltaEl.classList.add("alto");
+          } else {
+            cambioDeltaEl.textContent = "Igual al P75";
+            cambioDeltaEl.classList.add("igual");
+          }
+        }
+
+        // Ajuste
+        const ajusteActualFill = document.getElementById("ajusteActualFill");
+        const ajusteP75Fill_   = document.getElementById("ajusteP75Fill");
+        const ajusteActualTime = document.getElementById("ajusteActualTime");
+        const ajusteP75Time_   = document.getElementById("ajusteP75Time");
+        const ajusteDeltaEl    = document.getElementById("ajusteDelta");
+        const maxAjuste = Math.max(ajusteActSeg, ajusteP75Seg, 1);
+        if (ajusteActualFill) ajusteActualFill.style.width = `${Math.min((ajusteActSeg / maxAjuste) * 100, 100)}%`;
+        if (ajusteP75Fill_)   ajusteP75Fill_.style.width   = `${Math.min((ajusteP75Seg / maxAjuste) * 100, 100)}%`;
+        if (ajusteActualTime) ajusteActualTime.textContent = m.ajusteCorridaFmt || "00:00:00";
+        if (ajusteP75Time_)   ajusteP75Time_.textContent   = m.ajusteP75Fmt    || "00:00:00";
+        if (ajusteDeltaEl) {
+          const diff = ajusteActSeg - ajusteP75Seg;
+          ajusteDeltaEl.className = "setup-delta";
+          if (diff < -10) {
+            ajusteDeltaEl.textContent = `${hhmmss(Math.abs(diff))} menos que P75`;
+            ajusteDeltaEl.classList.add("bajo");
+          } else if (diff > 10) {
+            ajusteDeltaEl.textContent = `${hhmmss(Math.abs(diff))} más que P75`;
+            ajusteDeltaEl.classList.add("alto");
+          } else {
+            ajusteDeltaEl.textContent = "Igual al P75";
+            ajusteDeltaEl.classList.add("igual");
+          }
+        }
+      }
     }
 
     // =========================

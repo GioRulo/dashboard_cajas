@@ -263,6 +263,8 @@ SELECT
     ISNULL(CT.totalComidaTurnoSeg, 0) AS totalComidaTurnoSeg,
     ISNULL(CC.comidaCorridaSeg, 0) AS comidaCorridaSeg,
     ISNULL(CB.cambiosBonificadoSeg, 0) AS cambiosBonificadoSeg,
+    ISNULL(CAS.cambioCorridaSeg,       0) AS cambioCorridaSeg,
+    ISNULL(CAS.ajusteCorridaSeg,       0) AS ajusteCorridaSeg,
     ISNULL(CAS.cambioAjusteCorridaSeg, 0) AS cambioAjusteCorridaSeg
 
 FROM BaseMaquinas BM
@@ -349,6 +351,10 @@ OUTER APPLY (
 -- Tiempo de cambio de modelo + ajuste de la corrida activa (para velocidad neta actual)
 OUTER APPLY (
     SELECT
+        ISNULL(SUM(CASE WHEN PxM5.nombreParo = 'Cambio de modelo'
+            THEN DATEDIFF(SECOND, 0, ISNULL(TM5.tiempoMuerto, '00:00:00')) ELSE 0 END), 0) AS cambioCorridaSeg,
+        ISNULL(SUM(CASE WHEN PxM5.nombreParo = 'Ajuste'
+            THEN DATEDIFF(SECOND, 0, ISNULL(TM5.tiempoMuerto, '00:00:00')) ELSE 0 END), 0) AS ajusteCorridaSeg,
         ISNULL(SUM(DATEDIFF(SECOND, 0, ISNULL(TM5.tiempoMuerto, '00:00:00'))), 0) AS cambioAjusteCorridaSeg
     FROM Produccion.TiemposMuertos TM5
     INNER JOIN Administracion.ParosXMaquina PxM5 ON TM5.idParoXMaquina = PxM5.id
@@ -1143,13 +1149,15 @@ def fetch_part_p75_for_machine(machine_id: int):
             return None
 
         part = rows[0].get("part") or ""
-        vel_netas, cambio_ajustes, paros_list, seg_tm_prods = [], [], [], []
-        paros_por_hora_list = []
+        vel_netas, cambio_ajustes, seg_cambios, seg_ajustes = [], [], [], []
+        paros_list, seg_tm_prods, paros_por_hora_list = [], [], []
 
         for r in rows:
             seg_elapsed = int(r.get("seg_elapsed") or 0)
             fab = float(r.get("cantidadFabricado") or 0)
             seg_ca = int(r.get("seg_cambio_ajuste") or 0)
+            seg_c  = int(r.get("seg_cambio") or 0)
+            seg_a  = int(r.get("seg_ajuste") or 0)
             np_ = int(r.get("num_paros_prod") or 0)
             seg_tp = int(r.get("seg_tm_prod") or 0)
 
@@ -1158,6 +1166,8 @@ def fetch_part_p75_for_machine(machine_id: int):
                 vel_netas.append(fab * 3600.0 / seg_neto)
 
             cambio_ajustes.append(seg_ca)
+            seg_cambios.append(seg_c)
+            seg_ajustes.append(seg_a)
             paros_list.append(np_)
             seg_tm_prods.append(seg_tp)
 
@@ -1166,18 +1176,22 @@ def fetch_part_p75_for_machine(machine_id: int):
 
         vel_neta_p75       = int(round(_percentile(vel_netas,         0.75))) if vel_netas else 0
         cambio_ajuste_p75  = int(round(_percentile(cambio_ajustes,    0.75))) if cambio_ajustes else 0
+        cambio_p75         = int(round(_percentile(seg_cambios,       0.75))) if seg_cambios else 0
+        ajuste_p75         = int(round(_percentile(seg_ajustes,       0.75))) if seg_ajustes else 0
         microparos_p75     = int(round(_percentile(paros_list,        0.75))) if paros_list else 0
         seg_tm_prod_p75    = int(round(_percentile(seg_tm_prods,      0.75))) if seg_tm_prods else 0
         paros_hora_p75     = round(_percentile(paros_por_hora_list,   0.75), 2) if paros_por_hora_list else 0.0
 
         return {
-            "part":             part,
-            "muestrasP75":      len(rows),
-            "velNetaP75":       vel_neta_p75,
+            "part":               part,
+            "muestrasP75":        len(rows),
+            "velNetaP75":         vel_neta_p75,
             "cambioAjusteP75Seg": cambio_ajuste_p75,
-            "microparosP75":    microparos_p75,
-            "segTmProdP75":     seg_tm_prod_p75,
-            "parosPorHoraP75":  paros_hora_p75,
+            "cambioP75Seg":       cambio_p75,
+            "ajusteP75Seg":       ajuste_p75,
+            "microparosP75":      microparos_p75,
+            "segTmProdP75":       seg_tm_prod_p75,
+            "parosPorHoraP75":    paros_hora_p75,
         }
     finally:
         conn.close()
@@ -1352,6 +1366,8 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         except Exception:
             corrida_inicio_dt = None
 
+    cambio_corrida_seg        = int(snap_row.get("cambioCorridaSeg")       or 0)
+    ajuste_corrida_seg        = int(snap_row.get("ajusteCorridaSeg")       or 0)
     cambio_ajuste_corrida_seg = int(snap_row.get("cambioAjusteCorridaSeg") or 0)
 
     if corrida_inicio_dt is not None and corrida_fab > 0:
@@ -1433,12 +1449,14 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
 
     # ── P75 de las últimas 10 corridas de la parte actual ─────
     p75 = part_p75_row or {}
-    vel_neta_p75         = int(p75.get("velNetaP75")          or 0)
-    cambio_ajuste_p75_seg = int(p75.get("cambioAjusteP75Seg") or 0)
-    microparos_p75       = int(p75.get("microparosP75")        or 0)
-    seg_tm_prod_p75      = int(p75.get("segTmProdP75")         or 0)
-    paros_por_hora_p75   = float(p75.get("parosPorHoraP75")    or 0.0)
-    muestras_p75         = int(p75.get("muestrasP75")          or 0)
+    vel_neta_p75          = int(p75.get("velNetaP75")          or 0)
+    cambio_ajuste_p75_seg = int(p75.get("cambioAjusteP75Seg")  or 0)
+    cambio_p75_seg        = int(p75.get("cambioP75Seg")        or 0)
+    ajuste_p75_seg        = int(p75.get("ajusteP75Seg")        or 0)
+    microparos_p75        = int(p75.get("microparosP75")        or 0)
+    seg_tm_prod_p75       = int(p75.get("segTmProdP75")         or 0)
+    paros_por_hora_p75    = float(p75.get("parosPorHoraP75")    or 0.0)
+    muestras_p75          = int(p75.get("muestrasP75")          or 0)
 
     # Cumplimiento neto: velocidad neta actual vs P75 neta histórica
     cumplimiento_neto = 0.0
@@ -1598,6 +1616,14 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "velNetaCorrida":      int(velocidad_neta_corrida),
         "velNetaCorridaFmt":   f"{int(velocidad_neta_corrida):,}",
         "cumplimientoNeto":    cumplimiento_neto,
+        "cambioCorridaSeg":    cambio_corrida_seg,
+        "cambioCorridaFmt":    seconds_to_hhmmss(cambio_corrida_seg),
+        "ajusteCorridaSeg":    ajuste_corrida_seg,
+        "ajusteCorridaFmt":    seconds_to_hhmmss(ajuste_corrida_seg),
+        "cambioP75Seg":        cambio_p75_seg,
+        "cambioP75Fmt":        seconds_to_hhmmss(cambio_p75_seg),
+        "ajusteP75Seg":        ajuste_p75_seg,
+        "ajusteP75Fmt":        seconds_to_hhmmss(ajuste_p75_seg),
         "cambioAjusteCorridaSeg": cambio_ajuste_corrida_seg,
         "cambioAjusteCorrida": seconds_to_hhmmss(cambio_ajuste_corrida_seg),
         "cambioAjusteP75Seg":  cambio_ajuste_p75_seg,
