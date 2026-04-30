@@ -124,9 +124,9 @@ async function loadMachineData() {
     if (velActualEl) {
       const velMaq = m.velocidadMaquina || 0;
       if (velMaq > 0) {
-        velActualEl.textContent = velMaq.toLocaleString("es-MX") + " u/m";
+        velActualEl.textContent = velMaq.toLocaleString("es-MX") + " Pzas/Hr";
       } else {
-        velActualEl.textContent = "-- u/m";
+        velActualEl.textContent = "-- Pzas/Hr";
       }
     }
 

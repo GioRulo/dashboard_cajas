@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ machine.nombre }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260430e">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260430f">
 </head>
 <body>
 
@@ -83,7 +83,7 @@
         </div>
         <div class="vel-actual-display">
           <span class="vel-actual-label">Velocidad actual</span>
-          <span class="vel-actual-value" id="velActualDisplay">-- u/m</span>
+          <span class="vel-actual-value" id="velActualDisplay">-- Pzas/Hr</span>
         </div>
         <div class="cambio-ajuste-row" id="cambioAjusteRow" style="display:none;">
           <span class="ca-label">Cambio+Ajuste</span>
@@ -233,7 +233,7 @@
 <script>
   const machineId = {{ machine.id | tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260430e"></script>
+<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260430f"></script>
 
 </body>
 </html>
