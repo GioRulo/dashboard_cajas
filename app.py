@@ -1489,22 +1489,13 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         if seg_neto_restante > 0:
             vn = int(round(piezas_falt * 3600.0 / seg_neto_restante))
             if velMax > 0 and vn > velMax:
-                # Fórmula da un número pero supera la capacidad física → mostrar velMax en rojo
-                vel_necesaria      = int(velMax)
-                vel_necesaria_fmt  = f"{vel_necesaria:,}"
-                vel_nec_alcanzable = False
+                # Requiere más velocidad de la que la máquina puede dar → no mostrar
+                vel_necesaria_fmt = "--"
             else:
                 vel_necesaria      = vn
                 vel_necesaria_fmt  = f"{vel_necesaria:,}"
                 vel_nec_alcanzable = True
-        else:
-            # Ya se agotó el presupuesto neto → recomendar velocidad máxima
-            if velMax > 0:
-                vel_necesaria      = int(velMax)
-                vel_necesaria_fmt  = f"{vel_necesaria:,}"
-                vel_nec_alcanzable = False
-            else:
-                vel_necesaria_fmt = "N/A"
+        # else: seg_neto_restante ≤ 0 → ya imposible, no mostrar nada (fmt queda "--")
 
     microparos_actual = int(snap_row.get("microparosActual") or 0)
     tiempo_microparos_actual_seg = int(snap_row.get("tiempoMicroparosActualSeg") or 0)
