@@ -267,7 +267,8 @@ SELECT
     ISNULL(CAS.ajusteCorridaSeg,       0) AS ajusteCorridaSeg,
     ISNULL(CAS.cambioAjusteCorridaSeg, 0) AS cambioAjusteCorridaSeg,
 
-    ISNULL(DG.velocidadMaquina, 0) AS velocidadMaquina
+    ISNULL(DG.velocidadMaquina, 0) AS velocidadMaquina,
+    ISNULL(CA.pzaGolpeCorridaActual, 1) AS pzaGolpeCorridaActual
 
 FROM BaseMaquinas BM
 LEFT JOIN TurnoActivo TA ON TA.idMaquina = BM.idMaquina
@@ -288,6 +289,7 @@ OUTER APPLY (
         HC.fechaInicio AS corridaInicioActual,
         HC.cantidadPedido,
         HC.cantidadFabricado AS corridaFabricado,
+        HC.pzaGolpe AS pzaGolpeCorridaActual,
         T.part AS partActual
     FROM Produccion.HistorialCorridas HC
     LEFT JOIN Produccion.Trabajos T
@@ -1420,7 +1422,8 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
 
     # 7) OEE
     velMax = float(snap_row.get("velocidadMax") or m.get("velocidadMax", 0) or 0)
-    velMaxPzas = velMax * pzaGolpe   # velocidadMax ya en Pzas/Hr
+    pzaGolpeActual = float(snap_row.get("pzaGolpeCorridaActual") or 1)
+    velMaxPzas = velMax * pzaGolpeActual   # velocidadMax en Golpes/Hr → Pzas/Hr
     cambios_bonificado_seg = int(snap_row.get("cambiosBonificadoSeg") or 0)
     oee = calcular_oee_segundos(
         totalFabricado=total_fab,
@@ -1588,7 +1591,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "velocidadActualRaw": int(velocidad_piezas_hora),
 
         "velocidadRolling": int(snap_row.get("_velocidadRolling") or 0),
-        "velocidadMaquina": float(snap_row.get("velocidadMaquina") or 0) * pzaGolpe,
+        "velocidadMaquina": float(snap_row.get("velocidadMaquina") or 0) * float(snap_row.get("pzaGolpeCorridaActual") or 1),
 
         "velocidadObjetivo": f"{int(velocidad_objetivo_raw):,}",
         "velocidadObjetivoRaw": int(velocidad_objetivo_raw),
