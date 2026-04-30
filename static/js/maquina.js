@@ -386,6 +386,14 @@ async function loadMachineData() {
       const hasSetupData = tieneP75 && (cambioP75Seg > 0 || ajusteP75Seg > 0);
       panelSetup.style.display = hasSetupData ? "block" : "none";
 
+      // Color del recuadro: verde si suma actual < suma P75, rojo si mayor
+      panelSetup.classList.remove("setup-ok", "setup-mal");
+      if (hasSetupData) {
+        const sumActSeg = cambioActSeg + ajusteActSeg;
+        const sumP75Seg = cambioP75Seg + ajusteP75Seg;
+        panelSetup.classList.add(sumActSeg <= sumP75Seg ? "setup-ok" : "setup-mal");
+      }
+
       if (hasSetupData) {
         // Título con conteo de muestras
         const setupMuestrasEl = document.getElementById("setupMuestras");
