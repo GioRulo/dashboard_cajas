@@ -1368,6 +1368,8 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "velocidadPiezasPorHora": f"{int(velocidad_piezas_hora):,}",
         "velocidadActualRaw": int(velocidad_piezas_hora),
 
+        "velocidadRolling": int(snap_row.get("_velocidadRolling") or 0),
+
         "velocidadObjetivo": f"{int(velocidad_objetivo_raw):,}",
         "velocidadObjetivoRaw": int(velocidad_objetivo_raw),
 
@@ -1457,6 +1459,44 @@ def build_mini_from_machine_data(d):
 
 
 # =========================
+# VELOCIDAD ROLLING (ventana deslizante 5 min por máquina)
+# =========================
+from collections import deque as _deque
+
+_VEL_WINDOWS: dict = {}          # mid -> deque[(ts, fab, corrida_id)]
+_VEL_WINDOW_SEC = 300            # 5 minutos
+
+def _rolling_velocity(mid: int, corrida_id: int, fab: float, ts: float) -> int:
+    """Devuelve la velocidad en piezas/hr calculada sobre la ventana deslizante.
+    Retorna 0 si no hay suficientes datos."""
+    dq = _VEL_WINDOWS.setdefault(mid, _deque())
+
+    # Descartar puntos de corridas anteriores
+    while dq and dq[0][2] != corrida_id:
+        dq.popleft()
+
+    # Añadir lectura actual
+    dq.append((ts, fab, corrida_id))
+
+    # Descartar puntos fuera de la ventana de tiempo
+    cutoff = ts - _VEL_WINDOW_SEC
+    while len(dq) > 1 and dq[0][0] < cutoff:
+        dq.popleft()
+
+    if len(dq) < 2:
+        return 0
+
+    oldest_ts, oldest_fab, _ = dq[0]
+    newest_ts, newest_fab, _ = dq[-1]
+    dt = newest_ts - oldest_ts
+    if dt < 10:          # menos de 10 seg → demasiado ruidoso
+        return 0
+
+    vel = (newest_fab - oldest_fab) / dt * 3600
+    return max(0, int(round(vel)))
+
+
+# =========================
 # WORKER LOOP
 # =========================
 
@@ -1533,6 +1573,17 @@ def update_all_data_loop():
                     TARGETS_STATE[mid] = current_corrida
 
             results_by_id = {}
+
+            # Calcular velocidad rolling por máquina e inyectar en snap_row
+            ts_now = time.time()
+            for mid, row in snap.items():
+                corrida_id = int(row.get("idCorridaActual") or 0)
+                fab = float(row.get("corridaFabricado") or 0)
+                if corrida_id > 0:
+                    row["_velocidadRolling"] = _rolling_velocity(mid, corrida_id, fab, ts_now)
+                else:
+                    row["_velocidadRolling"] = 0
+                    _VEL_WINDOWS.pop(mid, None)   # limpiar ventana si no hay corrida
 
             if machines:
                 now = datetime.now() + MEXICO_UTC_OFFSET

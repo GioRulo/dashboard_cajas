@@ -106,8 +106,15 @@ async function loadMachineData() {
 
     const velActualEl = document.getElementById("velActualDisplay");
     if (velActualEl) {
-      const velVal = m.velocidadPiezasPorHora || "0";
-      velActualEl.textContent = `${velVal} pzas/hr`;
+      const rolling = m.velocidadRolling || 0;
+      const corriendo = (m.estado || "").toUpperCase() === "CORRIENDO";
+      if (!corriendo) {
+        velActualEl.textContent = "-- pzas/hr";
+      } else if (rolling > 0) {
+        velActualEl.textContent = rolling.toLocaleString("es-MX") + " pzas/hr";
+      } else {
+        velActualEl.textContent = "Calculando...";
+      }
     }
 
     // =========================
