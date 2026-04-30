@@ -797,9 +797,10 @@ h1 {
 .panel-setup {
   margin: 0.6vw 0.5vw 0;
   background: rgba(15,15,15,0.92);
-  border: 1px solid rgba(245,166,35,0.35);
+  border: 2px solid rgba(245,166,35,0.45);
   border-radius: 8px;
   overflow: hidden;
+  transition: border-color 0.6s ease, box-shadow 0.6s ease;
 }
 .setup-total-delta-row {
   text-align: center;

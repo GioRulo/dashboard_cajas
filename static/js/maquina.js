@@ -388,9 +388,9 @@ async function loadMachineData() {
 
       // Delta total cambio+ajuste: texto coloreado estilo microparos
       const setupTotalDeltaEl = document.getElementById("setupTotalDelta");
+      const sumActSeg = cambioActSeg + ajusteActSeg;
+      const sumP75Seg = cambioP75Seg + ajusteP75Seg;
       if (setupTotalDeltaEl && hasSetupData) {
-        const sumActSeg = cambioActSeg + ajusteActSeg;
-        const sumP75Seg = cambioP75Seg + ajusteP75Seg;
         const diffSeg   = Math.abs(sumActSeg - sumP75Seg);
         const mm = Math.floor(diffSeg / 60);
         const ss = String(Math.floor(diffSeg % 60)).padStart(2, "0");
@@ -405,6 +405,28 @@ async function loadMachineData() {
       } else if (setupTotalDeltaEl) {
         setupTotalDeltaEl.textContent = "";
       }
+
+      // ── Panel border + title color: Setup ──
+      const setupBorderColors = {
+        none: "rgba(245,166,35,0.45)",
+        ok:   "rgba(0,255,0,0.85)",
+        mal:  "rgba(255,59,48,0.85)"
+      };
+      const setupGlowColors = {
+        none: "transparent",
+        ok:   "rgba(0,255,0,0.18)",
+        mal:  "rgba(255,59,48,0.18)"
+      };
+      const setupTitleGradients = {
+        none: "linear-gradient(90deg,#F5A623 0%,#FFBD4A 100%)",
+        ok:   "linear-gradient(90deg,#00b800 0%,#00FF00 100%)",
+        mal:  "linear-gradient(90deg,#c62828 0%,#ff3b30 100%)"
+      };
+      const setupLevel = !hasSetupData ? "none" : sumActSeg <= sumP75Seg ? "ok" : "mal";
+      panelSetup.style.borderColor = setupBorderColors[setupLevel];
+      panelSetup.style.boxShadow   = `0 0 18px ${setupGlowColors[setupLevel]}`;
+      const setupTitle = panelSetup.querySelector(".panel-title");
+      if (setupTitle) setupTitle.style.background = setupTitleGradients[setupLevel];
 
       if (hasSetupData) {
         // Título con conteo de muestras
