@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ machine.nombre }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260430j">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260430k">
 </head>
 <body>
 
@@ -154,7 +154,7 @@
       <div class="panel-title">PAROS/HORA</div>
       <div class="panel-content">
         <div class="paros-display">
-          <div class="paro-box">
+          <div class="paro-box" id="paroBoxActual">
             <div class="paro-val-row">
               <div class="paro-big-value" id="parosPorHoraActual">0.00</div>
               <span class="trend-arrow" id="trendParosHora"></span>
@@ -237,7 +237,7 @@
 <script>
   const machineId = {{ machine.id | tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260430j"></script>
+<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260430k"></script>
 
 </body>
 </html>

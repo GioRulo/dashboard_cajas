@@ -202,6 +202,13 @@ async function loadMachineData() {
         cambioAjusteRow.style.display = "flex";
         if (cambioAjusteActualEl) cambioAjusteActualEl.textContent = m.cambioAjusteCorrida || "--";
         if (cambioAjusteP75El)    cambioAjusteP75El.textContent    = m.cambioAjusteP75 || "--";
+        // Color: verde si actual < meta (cambioP75 + ajusteP75), rojo si mayor
+        const metaSumSeg = (m.cambioP75Seg || 0) + (m.ajusteP75Seg || 0);
+        const actSumSeg  = m.cambioAjusteCorridaSeg || 0;
+        if (cambioAjusteActualEl && metaSumSeg > 0) {
+          cambioAjusteActualEl.className = "ca-actual";
+          cambioAjusteActualEl.classList.add(actSumSeg <= metaSumSeg ? "ca-ok" : "ca-mal");
+        }
       } else {
         cambioAjusteRow.style.display = "none";
       }
@@ -304,6 +311,18 @@ async function loadMachineData() {
     if (microparosBenchmarkEl) microparosBenchmarkEl.textContent = benchMicro;
     if (parosPorHoraActualEl) parosPorHoraActualEl.textContent = (Number(m.parosPorHoraActual ?? 0)).toFixed(2);
     if (parosPorHoraBenchmarkEl) parosPorHoraBenchmarkEl.textContent = parosPorHoraBench.toFixed(2);
+
+    // Color caja paros/hora: verde si actual < meta, rojo si mayor
+    const paroBoxActualEl = document.getElementById("paroBoxActual");
+    if (paroBoxActualEl && parosPorHoraBench > 0) {
+      const parosActual = Number(m.parosPorHoraActual ?? 0);
+      paroBoxActualEl.className = "paro-box";
+      paroBoxActualEl.classList.add(parosActual <= parosPorHoraBench ? "paro-ok" : "paro-mal");
+      if (parosPorHoraActualEl) {
+        parosPorHoraActualEl.className = "paro-big-value";
+        parosPorHoraActualEl.classList.add(parosActual <= parosPorHoraBench ? "paro-val-ok" : "paro-val-mal");
+      }
+    }
     if (microparosDeltaEl) {
       microparosDeltaEl.textContent = deltaMicroText;
       microparosDeltaEl.className = "delta-status";

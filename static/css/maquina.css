@@ -1061,6 +1061,20 @@ h1 {
   color: #F5A623;
 }
 
+.paro-box.paro-ok {
+  background: rgba(0, 200, 83, 0.10);
+  border-color: rgba(0, 200, 83, 0.40);
+}
+.paro-box.paro-mal {
+  background: rgba(198, 40, 40, 0.10);
+  border-color: rgba(198, 40, 40, 0.40);
+}
+.paro-big-value.paro-val-ok  { color: #00FF66; }
+.paro-big-value.paro-val-mal { color: #FF3B30; }
+
+.ca-actual.ca-ok  { color: #00FF66; }
+.ca-actual.ca-mal { color: #FF3B30; }
+
 .paro-label {
   font-size: 0.9vw;
   color: #ccc;
