@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ machine.nombre }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260430g">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260430h">
 </head>
 <body>
 
@@ -63,6 +63,10 @@
         <div class="cumplimiento-top">
           <div class="cumplimiento-display">
             <div id="cumplimientoValue" class="cumplimiento-percentage">0%</div>
+            <div id="velNecesariaRow" class="vel-necesaria-row" style="display:none;">
+              <span class="vel-necesaria-label">Nec. P75+5%</span>
+              <span class="vel-necesaria-value" id="velNecesariaValue">--</span>
+            </div>
           </div>
           <div class="cumplimiento-details">
             <div class="detail-item">
@@ -233,7 +237,7 @@
 <script>
   const machineId = {{ machine.id | tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260430g"></script>
+<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260430h"></script>
 
 </body>
 </html>

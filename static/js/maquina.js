@@ -103,6 +103,26 @@ async function loadMachineData() {
       cumplimientoValue.textContent = `${cumplimiento.toFixed(1)}%`;
     }
 
+    // Velocidad necesaria para superar P75 en 5%
+    const velNecRow = document.getElementById("velNecesariaRow");
+    const velNecVal = document.getElementById("velNecesariaValue");
+    if (velNecRow && velNecVal) {
+      const fmt = m.velNecesariaFmt || "";
+      const raw = m.velNecesaria || 0;
+      if (tieneP75 && fmt && fmt !== "--") {
+        velNecRow.style.display = "flex";
+        velNecVal.textContent = fmt;
+        velNecVal.className = "vel-necesaria-value";
+        if (fmt === "N/A") {
+          velNecVal.classList.add("inalcanzable");
+        } else if (raw > 0) {
+          velNecVal.classList.add("alcanzable");
+        }
+      } else {
+        velNecRow.style.display = "none";
+      }
+    }
+
     const cumplimientoBar = document.getElementById("cumplimientoBar");
     if (cumplimientoBar) {
       cumplimientoBar.style.width = `${Math.min(cumplimientoCap, 100)}%`;

@@ -660,6 +660,29 @@ h1 {
   text-shadow: 0 0 20px rgba(217, 179, 0, 0.2);
 }
 
+.vel-necesaria-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5vw;
+  margin-top: 0.3vw;
+}
+.vel-necesaria-label {
+  font-size: 0.75vw;
+  font-weight: 700;
+  color: rgba(255,255,255,0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.vel-necesaria-value {
+  font-size: 0.85vw;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+.vel-necesaria-value.alcanzable { color: #00FF66; }
+.vel-necesaria-value.inalcanzable { color: #FF3B30; }
+
 .cumplimiento-details {
   display: flex;
   gap: 0.8vw;
