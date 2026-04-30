@@ -1477,20 +1477,34 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         cumplimiento_neto = round((float(velocidad_neta_corrida) / float(velocidad_objetivo_raw)) * 100, 1)
 
     # Velocidad necesaria para terminar la corrida superando el P75 en al menos 5%
-    vel_necesaria = 0
-    vel_necesaria_fmt = "--"
-    if (vel_neta_p75 > 0 and velocidad_neta_corrida > 0
-            and corrida_fab > 0 and pedido > corrida_fab):
-        target_vel  = vel_neta_p75 * 1.05
-        piezas_falt = pedido - corrida_fab
+    vel_necesaria      = 0
+    vel_necesaria_fmt  = "--"
+    vel_nec_alcanzable = False   # True = verde (lograble), False = rojo (corre al máximo)
+    if vel_neta_p75 > 0 and velocidad_neta_corrida > 0 and corrida_fab > 0 and pedido > corrida_fab:
+        target_vel               = vel_neta_p75 * 1.05
+        piezas_falt              = pedido - corrida_fab
         seg_neto_actual          = (corrida_fab * 3600.0) / velocidad_neta_corrida
         seg_neto_total_permitido = (pedido      * 3600.0) / target_vel
         seg_neto_restante        = seg_neto_total_permitido - seg_neto_actual
         if seg_neto_restante > 0:
-            vel_necesaria     = int(round(piezas_falt * 3600.0 / seg_neto_restante))
-            vel_necesaria_fmt = f"{vel_necesaria:,}"
+            vn = int(round(piezas_falt * 3600.0 / seg_neto_restante))
+            if velMax > 0 and vn > velMax:
+                # Fórmula da un número pero supera la capacidad física → mostrar velMax en rojo
+                vel_necesaria      = int(velMax)
+                vel_necesaria_fmt  = f"{vel_necesaria:,}"
+                vel_nec_alcanzable = False
+            else:
+                vel_necesaria      = vn
+                vel_necesaria_fmt  = f"{vel_necesaria:,}"
+                vel_nec_alcanzable = True
         else:
-            vel_necesaria_fmt = "N/A"   # meta ya no alcanzable
+            # Ya se agotó el presupuesto neto → recomendar velocidad máxima
+            if velMax > 0:
+                vel_necesaria      = int(velMax)
+                vel_necesaria_fmt  = f"{vel_necesaria:,}"
+                vel_nec_alcanzable = False
+            else:
+                vel_necesaria_fmt = "N/A"
 
     microparos_actual = int(snap_row.get("microparosActual") or 0)
     tiempo_microparos_actual_seg = int(snap_row.get("tiempoMicroparosActualSeg") or 0)
@@ -1644,8 +1658,10 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "velNetaCorrida":      int(velocidad_neta_corrida),
         "velNetaCorridaFmt":   f"{int(velocidad_neta_corrida):,}",
         "cumplimientoNeto":    cumplimiento_neto,
-        "velNecesaria":        vel_necesaria,
-        "velNecesariaFmt":     vel_necesaria_fmt,
+        "velNecesaria":           vel_necesaria,
+        "velNecesariaFmt":        vel_necesaria_fmt,
+        "velNecAlcanzable":       vel_nec_alcanzable,
+        "velocidadMaxRaw":        int(velMax),
         "cambioCorridaSeg":    cambio_corrida_seg,
         "cambioCorridaFmt":    seconds_to_hhmmss(cambio_corrida_seg),
         "ajusteCorridaSeg":    ajuste_corrida_seg,

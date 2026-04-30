@@ -108,16 +108,12 @@ async function loadMachineData() {
     const velNecVal = document.getElementById("velNecesariaValue");
     if (velNecRow && velNecVal) {
       const fmt = m.velNecesariaFmt || "";
-      const raw = m.velNecesaria || 0;
-      if (tieneP75 && fmt && fmt !== "--") {
+      const alcanzable = m.velNecAlcanzable === true;
+      if (tieneP75 && fmt && fmt !== "--" && fmt !== "N/A") {
         velNecRow.style.display = "flex";
         velNecVal.textContent = fmt;
         velNecVal.className = "vel-necesaria-value";
-        if (fmt === "N/A") {
-          velNecVal.classList.add("inalcanzable");
-        } else if (raw > 0) {
-          velNecVal.classList.add("alcanzable");
-        }
+        velNecVal.classList.add(alcanzable ? "alcanzable" : "inalcanzable");
       } else {
         velNecRow.style.display = "none";
       }
