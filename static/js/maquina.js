@@ -139,8 +139,13 @@ async function loadMachineData() {
     const velActualEl = document.getElementById("velActualDisplay");
     if (velActualEl) {
       const velMaq = m.velocidadMaquina || 0;
+      const velNec = m.velNecesaria || 0;
+      velActualEl.className = "vel-actual-value";
       if (velMaq > 0) {
         velActualEl.textContent = velMaq.toLocaleString("es-MX") + " Pzas/Hr";
+        if (velNec > 0) {
+          velActualEl.classList.add(velMaq >= velNec ? "vel-ok" : "vel-low");
+        }
       } else {
         velActualEl.textContent = "-- Pzas/Hr";
       }

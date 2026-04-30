@@ -746,7 +746,10 @@ h1 {
   color: #fff;
   font-weight: 900;
   letter-spacing: 0.03em;
+  transition: color 0.4s ease;
 }
+.vel-actual-value.vel-ok  { color: #00FF66; }
+.vel-actual-value.vel-low { color: #FF3B30; }
 
 .cambio-ajuste-row {
   display: flex;
