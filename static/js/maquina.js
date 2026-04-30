@@ -122,14 +122,11 @@ async function loadMachineData() {
 
     const velActualEl = document.getElementById("velActualDisplay");
     if (velActualEl) {
-      const rolling = m.velocidadRolling || 0;
-      const corriendo = (m.estado || "").toUpperCase() === "CORRIENDO";
-      if (!corriendo) {
-        velActualEl.textContent = "-- pzas/hr";
-      } else if (rolling > 0) {
-        velActualEl.textContent = rolling.toLocaleString("es-MX") + " pzas/hr";
+      const velMaq = m.velocidadMaquina || 0;
+      if (velMaq > 0) {
+        velActualEl.textContent = velMaq.toLocaleString("es-MX") + " u/m";
       } else {
-        velActualEl.textContent = "Calculando...";
+        velActualEl.textContent = "-- u/m";
       }
     }
 

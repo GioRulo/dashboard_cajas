@@ -265,7 +265,9 @@ SELECT
     ISNULL(CB.cambiosBonificadoSeg, 0) AS cambiosBonificadoSeg,
     ISNULL(CAS.cambioCorridaSeg,       0) AS cambioCorridaSeg,
     ISNULL(CAS.ajusteCorridaSeg,       0) AS ajusteCorridaSeg,
-    ISNULL(CAS.cambioAjusteCorridaSeg, 0) AS cambioAjusteCorridaSeg
+    ISNULL(CAS.cambioAjusteCorridaSeg, 0) AS cambioAjusteCorridaSeg,
+
+    ISNULL(DG.velocidadMaquina, 0) AS velocidadMaquina
 
 FROM BaseMaquinas BM
 LEFT JOIN TurnoActivo TA ON TA.idMaquina = BM.idMaquina
@@ -361,6 +363,15 @@ OUTER APPLY (
     WHERE TM5.idCorrida = CA.idCorridaActual
       AND PxM5.nombreParo IN ('Cambio de modelo', 'Ajuste')
 ) CAS
+
+-- Velocidad cruda reportada por la máquina (último registro DatosGrafica del turno)
+OUTER APPLY (
+    SELECT TOP 1
+        CAST(dg2.velocidad AS FLOAT) AS velocidadMaquina
+    FROM Produccion.DatosGrafica dg2
+    WHERE dg2.idHTurno = TA.idTurno
+    ORDER BY dg2.idGrafica DESC
+) DG
 
 ORDER BY BM.nombre;
 """
@@ -1555,6 +1566,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "velocidadActualRaw": int(velocidad_piezas_hora),
 
         "velocidadRolling": int(snap_row.get("_velocidadRolling") or 0),
+        "velocidadMaquina": float(snap_row.get("velocidadMaquina") or 0),
 
         "velocidadObjetivo": f"{int(velocidad_objetivo_raw):,}",
         "velocidadObjetivoRaw": int(velocidad_objetivo_raw),
