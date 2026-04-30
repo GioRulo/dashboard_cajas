@@ -725,6 +725,41 @@ h1 {
   letter-spacing: 0.03em;
 }
 
+.cambio-ajuste-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4vw;
+  margin-top: 0.4vw;
+  padding: 0.2vw 0.3vw;
+  background: rgba(255,255,255,0.05);
+  border-radius: 4px;
+  font-size: 0.78vw;
+}
+
+.ca-label {
+  color: rgba(245,166,35,0.75);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.ca-actual {
+  color: #fff;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ca-sep {
+  color: rgba(255,255,255,0.45);
+  font-weight: 500;
+}
+
+.ca-p75 {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 .bar-fill {
   height: 100%;
   width: 0%;

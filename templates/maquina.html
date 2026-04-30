@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ machine.nombre }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260430b">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260430c">
 </head>
 <body>
 
@@ -66,14 +66,14 @@
           </div>
           <div class="cumplimiento-details">
             <div class="detail-item">
-              <span class="detail-label">Promedio</span>
+              <span class="detail-label" id="velPromLabel">Vel. Neta</span>
               <div class="detail-val-row">
                 <span class="detail-value promedio" id="velPromCard">0</span>
                 <span class="trend-arrow" id="trendVelProm"></span>
               </div>
             </div>
             <div class="detail-item">
-              <span class="detail-label">Objetivo</span>
+              <span class="detail-label" id="velObjetivoLabel">Objetivo P75</span>
               <span class="detail-value golden" id="velObjetivoCard">0</span>
             </div>
           </div>
@@ -84,6 +84,12 @@
         <div class="vel-actual-display">
           <span class="vel-actual-label">Velocidad actual</span>
           <span class="vel-actual-value" id="velActualDisplay">-- pzas/hr</span>
+        </div>
+        <div class="cambio-ajuste-row" id="cambioAjusteRow" style="display:none;">
+          <span class="ca-label">Cambio+Ajuste</span>
+          <span class="ca-actual" id="cambioAjusteActual">--</span>
+          <span class="ca-sep">/ P75:</span>
+          <span class="ca-p75 golden" id="cambioAjusteP75">--</span>
         </div>
       </div>
     </section>
@@ -123,7 +129,7 @@
           </div>
           <div class="micro-vs">VS</div>
           <div class="micro-box">
-            <div class="micro-label">Meta</div>
+            <div class="micro-label" id="microMetaLabel">Meta P75</div>
             <div class="micro-big-value" id="microparosBenchmark">0</div>
             <div class="micro-time" id="tiempoMicroparosBenchmark">00:00:00</div>
           </div>
@@ -154,7 +160,7 @@
           <div class="paro-divider"></div>
           <div class="paro-box">
             <div class="paro-big-value golden" id="parosPorHoraBenchmark">0.00</div>
-            <div class="paro-label">Meta</div>
+            <div class="paro-label" id="parosMetaLabel">Meta P75</div>
           </div>
         </div>
       </div>
@@ -176,7 +182,7 @@
 <script>
   const machineId = {{ machine.id | tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260430b"></script>
+<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260430c"></script>
 
 </body>
 </html>

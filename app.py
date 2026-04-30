@@ -94,6 +94,7 @@ DATA_CACHE = {
     "ai": {},
     "targets": {},            # {machine_id: {...}}
     "microbench": {},         # {machine_id: {...}}
+    "part_p75": {},           # {machine_id: {...}}
     "last_update": None,
     "last_update_ts": None,
     "last_latency_ms": None,
@@ -261,7 +262,8 @@ SELECT
 
     ISNULL(CT.totalComidaTurnoSeg, 0) AS totalComidaTurnoSeg,
     ISNULL(CC.comidaCorridaSeg, 0) AS comidaCorridaSeg,
-    ISNULL(CB.cambiosBonificadoSeg, 0) AS cambiosBonificadoSeg
+    ISNULL(CB.cambiosBonificadoSeg, 0) AS cambiosBonificadoSeg,
+    ISNULL(CAS.cambioAjusteCorridaSeg, 0) AS cambioAjusteCorridaSeg
 
 FROM BaseMaquinas BM
 LEFT JOIN TurnoActivo TA ON TA.idMaquina = BM.idMaquina
@@ -343,6 +345,16 @@ OUTER APPLY (
         GROUP BY HC4.idCorrida
     ) sub
 ) CB
+
+-- Tiempo de cambio de modelo + ajuste de la corrida activa (para velocidad neta actual)
+OUTER APPLY (
+    SELECT
+        ISNULL(SUM(DATEDIFF(SECOND, 0, ISNULL(TM5.tiempoMuerto, '00:00:00'))), 0) AS cambioAjusteCorridaSeg
+    FROM Produccion.TiemposMuertos TM5
+    INNER JOIN Administracion.ParosXMaquina PxM5 ON TM5.idParoXMaquina = PxM5.id
+    WHERE TM5.idCorrida = CA.idCorridaActual
+      AND PxM5.nombreParo IN ('Cambio de modelo', 'Ajuste')
+) CAS
 
 ORDER BY BM.nombre;
 """
@@ -903,6 +915,69 @@ LEFT JOIN MicroparosBenchmark MB
 """
 
 
+PART_P75_SQL_ONE = r"""
+DECLARE @mid INT = %s;
+WITH CorridaActual AS (
+    SELECT TOP 1
+        HC.idCorrida,
+        T.part
+    FROM Produccion.HistorialCorridas HC
+    JOIN Produccion.HistorialTurnos HT ON HC.idHTurno = HT.idTurno
+    JOIN Produccion.Trabajos T ON T.idTrabajo = HC.idTrabajo
+    WHERE HT.idMaquina = @mid
+      AND HC.fechaFin IS NULL
+      AND HC.fechaInicio >= DATEADD(DAY, -3, GETDATE())
+    ORDER BY HC.idCorrida DESC
+),
+Historico10 AS (
+    SELECT TOP 10
+        HC.idCorrida,
+        DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin) AS seg_elapsed,
+        HC.cantidadFabricado
+    FROM CorridaActual CA
+    JOIN Produccion.HistorialCorridas HC ON HC.idTrabajo IN (
+        SELECT T2.idTrabajo FROM Produccion.Trabajos T2 WHERE T2.part = CA.part
+    )
+    JOIN Administracion.TurnosXMaquina TxM
+        ON HC.idTurnoXMaquina = TxM.id AND TxM.idMaquina = @mid
+    WHERE HC.fechaFin IS NOT NULL
+      AND DATEDIFF(SECOND, HC.fechaInicio, HC.fechaFin) > 0
+      AND HC.cantidadFabricado >= HC.cantidadPedido * 0.30
+      AND DATEDIFF(MINUTE, HC.fechaInicio, HC.fechaFin) >= 10
+    ORDER BY HC.fechaInicio DESC
+),
+TMAgg AS (
+    SELECT
+        tm.idCorrida,
+        SUM(CASE WHEN p.etiqueta = 'Cambio de modelo'
+                 THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_cambio,
+        SUM(CASE WHEN p.etiqueta = 'Ajuste'
+                 THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_ajuste,
+        COUNT(CASE WHEN p.etiqueta IN ('Produccion','Producción') THEN 1 END) AS num_paros_prod,
+        SUM(CASE WHEN p.etiqueta IN ('Produccion','Producción')
+                 THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_tm_prod
+    FROM Produccion.TiemposMuertos tm
+    JOIN Administracion.ParosXMaquina pxm ON pxm.id = tm.idParoXMaquina
+    JOIN Administracion.Paros p ON p.idParo = pxm.idParo
+    WHERE tm.idCorrida IN (SELECT idCorrida FROM Historico10)
+    GROUP BY tm.idCorrida
+)
+SELECT
+    CA.part,
+    h.idCorrida,
+    h.seg_elapsed,
+    h.cantidadFabricado,
+    ISNULL(ta.seg_cambio, 0)                                              AS seg_cambio,
+    ISNULL(ta.seg_ajuste, 0)                                              AS seg_ajuste,
+    ISNULL(ta.seg_cambio, 0) + ISNULL(ta.seg_ajuste, 0)                  AS seg_cambio_ajuste,
+    ISNULL(ta.num_paros_prod, 0)                                          AS num_paros_prod,
+    ISNULL(ta.seg_tm_prod, 0)                                             AS seg_tm_prod
+FROM Historico10 h
+CROSS JOIN CorridaActual CA
+LEFT JOIN TMAgg ta ON ta.idCorrida = h.idCorrida
+"""
+
+
 def _advance_to_resultset(cur):
     """Advance pytds cursor past non-result-set statements (e.g. DECLARE)."""
     while cur.description is None:
@@ -1040,6 +1115,74 @@ def fetch_microparos_benchmark_for_machine(machine_id: int):
         conn.close()
 
 
+def _percentile(vals, pct):
+    """Interpolated percentile for a list of numeric values."""
+    s = sorted(v for v in vals if v is not None)
+    if not s:
+        return 0.0
+    n = len(s)
+    i = pct * (n - 1)
+    lo = s[int(i)]
+    hi = s[min(int(i) + 1, n - 1)]
+    return lo + (i - int(i)) * (hi - lo)
+
+
+def fetch_part_p75_for_machine(machine_id: int):
+    """Calcula P75 de velocidad neta, cambio+ajuste y microparos
+    usando las últimas 10 corridas de la parte actual en esa máquina."""
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(PART_P75_SQL_ONE, (machine_id,))
+        _advance_to_resultset(cur)
+        if cur.description is None:
+            return None
+        cols = [c[0] for c in cur.description]
+        rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        if not rows:
+            return None
+
+        part = rows[0].get("part") or ""
+        vel_netas, cambio_ajustes, paros_list, seg_tm_prods = [], [], [], []
+        paros_por_hora_list = []
+
+        for r in rows:
+            seg_elapsed = int(r.get("seg_elapsed") or 0)
+            fab = float(r.get("cantidadFabricado") or 0)
+            seg_ca = int(r.get("seg_cambio_ajuste") or 0)
+            np_ = int(r.get("num_paros_prod") or 0)
+            seg_tp = int(r.get("seg_tm_prod") or 0)
+
+            seg_neto = seg_elapsed - seg_ca
+            if seg_neto > 60 and fab > 0:
+                vel_netas.append(fab * 3600.0 / seg_neto)
+
+            cambio_ajustes.append(seg_ca)
+            paros_list.append(np_)
+            seg_tm_prods.append(seg_tp)
+
+            if seg_elapsed > 60:
+                paros_por_hora_list.append(np_ * 3600.0 / seg_elapsed)
+
+        vel_neta_p75       = int(round(_percentile(vel_netas,         0.75))) if vel_netas else 0
+        cambio_ajuste_p75  = int(round(_percentile(cambio_ajustes,    0.75))) if cambio_ajustes else 0
+        microparos_p75     = int(round(_percentile(paros_list,        0.75))) if paros_list else 0
+        seg_tm_prod_p75    = int(round(_percentile(seg_tm_prods,      0.75))) if seg_tm_prods else 0
+        paros_hora_p75     = round(_percentile(paros_por_hora_list,   0.75), 2) if paros_por_hora_list else 0.0
+
+        return {
+            "part":             part,
+            "muestrasP75":      len(rows),
+            "velNetaP75":       vel_neta_p75,
+            "cambioAjusteP75Seg": cambio_ajuste_p75,
+            "microparosP75":    microparos_p75,
+            "segTmProdP75":     seg_tm_prod_p75,
+            "parosPorHoraP75":  paros_hora_p75,
+        }
+    finally:
+        conn.close()
+
+
 def fetch_corrida_duration_sec(corrida_id: int):
     if not corrida_id or corrida_id <= 0:
         return 0
@@ -1155,7 +1298,7 @@ def calcular_oee_segundos(
 # MAIN MACHINE PREP (NO SQL)
 # =========================
 
-def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench_row=None):
+def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench_row=None, part_p75_row=None):
     if now is None:
         now = datetime.now() + MEXICO_UTC_OFFSET
 
@@ -1209,12 +1352,21 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         except Exception:
             corrida_inicio_dt = None
 
+    cambio_ajuste_corrida_seg = int(snap_row.get("cambioAjusteCorridaSeg") or 0)
+
     if corrida_inicio_dt is not None and corrida_fab > 0:
         seg_corrida = max(0.0, (now - corrida_inicio_dt).total_seconds())
         # Descontar el tiempo de comida de la corrida: no penaliza la velocidad promedio
         seg_corrida = max(1.0, seg_corrida - comida_corrida_seg)
         if seg_corrida > 0:
             velocidad_promedio_corrida = round((corrida_fab * 3600.0) / seg_corrida, 0)
+
+    # Velocidad neta de la corrida: descuenta también cambio+ajuste
+    velocidad_neta_corrida = 0
+    if corrida_inicio_dt is not None and corrida_fab > 0:
+        seg_total_raw = max(0.0, (now - corrida_inicio_dt).total_seconds())
+        seg_neto = max(1.0, seg_total_raw - comida_corrida_seg - cambio_ajuste_corrida_seg)
+        velocidad_neta_corrida = round((corrida_fab * 3600.0) / seg_neto, 0)
 
     # Velocidad actual: promedio de la corrida si corriendo, 0 si parada
     velocidad_piezas_hora = velocidad_promedio_corrida if estado == "Corriendo" else 0
@@ -1278,6 +1430,22 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
     cumplimiento_velocidad = 0.0
     if velocidad_objetivo_raw > 0:
         cumplimiento_velocidad = round((float(velocidad_promedio_corrida) / float(velocidad_objetivo_raw)) * 100, 1)
+
+    # ── P75 de las últimas 10 corridas de la parte actual ─────
+    p75 = part_p75_row or {}
+    vel_neta_p75         = int(p75.get("velNetaP75")          or 0)
+    cambio_ajuste_p75_seg = int(p75.get("cambioAjusteP75Seg") or 0)
+    microparos_p75       = int(p75.get("microparosP75")        or 0)
+    seg_tm_prod_p75      = int(p75.get("segTmProdP75")         or 0)
+    paros_por_hora_p75   = float(p75.get("parosPorHoraP75")    or 0.0)
+    muestras_p75         = int(p75.get("muestrasP75")          or 0)
+
+    # Cumplimiento neto: velocidad neta actual vs P75 neta histórica
+    cumplimiento_neto = 0.0
+    if vel_neta_p75 > 0 and velocidad_neta_corrida > 0:
+        cumplimiento_neto = round((float(velocidad_neta_corrida) / float(vel_neta_p75)) * 100, 1)
+    elif velocidad_objetivo_raw > 0 and velocidad_neta_corrida > 0:
+        cumplimiento_neto = round((float(velocidad_neta_corrida) / float(velocidad_objetivo_raw)) * 100, 1)
 
     microparos_actual = int(snap_row.get("microparosActual") or 0)
     tiempo_microparos_actual_seg = int(snap_row.get("tiempoMicroparosActualSeg") or 0)
@@ -1422,7 +1590,23 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "tiempoMicroparosDelta": seconds_to_hhmmss(abs(tiempo_microparos_delta_seg)),
         "tiempoMicroparosEstado": tiempo_microparos_estado,
 
-        "apagada": False
+        "apagada": False,
+
+        # ── P75 histórico de la parte (últimas 10 corridas) ──
+        "velNetaP75":          vel_neta_p75,
+        "velNetaP75Fmt":       f"{vel_neta_p75:,}",
+        "velNetaCorrida":      int(velocidad_neta_corrida),
+        "velNetaCorridaFmt":   f"{int(velocidad_neta_corrida):,}",
+        "cumplimientoNeto":    cumplimiento_neto,
+        "cambioAjusteCorridaSeg": cambio_ajuste_corrida_seg,
+        "cambioAjusteCorrida": seconds_to_hhmmss(cambio_ajuste_corrida_seg),
+        "cambioAjusteP75Seg":  cambio_ajuste_p75_seg,
+        "cambioAjusteP75":     seconds_to_hhmmss(cambio_ajuste_p75_seg),
+        "microparosP75":       microparos_p75,
+        "parosPorHoraP75":     paros_por_hora_p75,
+        "segTmProdP75":        seg_tm_prod_p75,
+        "tiempoTmProdP75":     seconds_to_hhmmss(seg_tm_prod_p75),
+        "muestrasP75":         muestras_p75,
     }
 
 
@@ -1531,8 +1715,9 @@ def update_all_data_loop():
 
             # tomar targets actuales de cache
             with CACHE_LOCK:
-                cached_targets = dict(DATA_CACHE.get("targets", {}))
+                cached_targets   = dict(DATA_CACHE.get("targets",   {}))
                 cached_microbench = dict(DATA_CACHE.get("microbench", {}))
+                cached_part_p75  = dict(DATA_CACHE.get("part_p75",  {}))
 
             # recalcular target SOLO si cambió la corrida actual
             for mid, row in snap.items():
@@ -1544,6 +1729,7 @@ def update_all_data_loop():
                     TARGETS_STATE[mid] = 0
                     cached_targets.pop(mid, None)
                     cached_microbench.pop(mid, None)
+                    cached_part_p75.pop(mid, None)
                     continue
 
                 # si cambió la corrida, recalcula solo esa máquina
@@ -1570,6 +1756,17 @@ def update_all_data_loop():
                     except Exception as e:
                         errs.append(f"fetch_microparos_benchmark_for_machine({mid}): {e}")
 
+                    try:
+                        part_p75_row = fetch_part_p75_for_machine(mid)
+                        if part_p75_row:
+                            cached_part_p75[mid] = part_p75_row
+                        else:
+                            cached_part_p75.pop(mid, None)
+
+                        log.info(f"Part P75 recalculado | machine={mid} | corrida={current_corrida}")
+                    except Exception as e:
+                        errs.append(f"fetch_part_p75_for_machine({mid}): {e}")
+
                     TARGETS_STATE[mid] = current_corrida
 
             results_by_id = {}
@@ -1595,7 +1792,8 @@ def update_all_data_loop():
                             now,
                             snap.get(m["id"]),
                             cached_targets.get(m["id"]),
-                            cached_microbench.get(m["id"])
+                            cached_microbench.get(m["id"]),
+                            cached_part_p75.get(m["id"])
                         ): m
                         for m in machines
                     }
@@ -1621,6 +1819,7 @@ def update_all_data_loop():
             sql_ms = None
             cached_targets = {}
             cached_microbench = {}
+            cached_part_p75 = {}
 
         latency_ms = round((time.time() - start) * 1000, 2)
 
@@ -1629,6 +1828,7 @@ def update_all_data_loop():
             DATA_CACHE["mini"] = mini
             DATA_CACHE["targets"] = cached_targets
             DATA_CACHE["microbench"] = cached_microbench
+            DATA_CACHE["part_p75"] = cached_part_p75
             DATA_CACHE["last_update"] = datetime.now().isoformat()
             DATA_CACHE["last_update_ts"] = time.time()
             DATA_CACHE["last_latency_ms"] = latency_ms

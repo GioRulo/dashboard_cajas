@@ -77,9 +77,16 @@ async function loadMachineData() {
     }
 
     // =========================
-    // KPI PRINCIPAL
+    // KPI PRINCIPAL — velocidad y cumplimiento
+    // Cuando hay datos P75 (muestrasP75 > 0) se usa velNetaP75 como objetivo
+    // y cumplimientoNeto como porcentaje. Fallback al modo anterior.
     // =========================
-    const cumplimiento = Number(m.cumplimientoVelocidad ?? 0);
+    const muestrasP75 = Number(m.muestrasP75 ?? 0);
+    const tieneP75    = muestrasP75 > 0;
+
+    const cumplimiento = tieneP75
+      ? Number(m.cumplimientoNeto ?? 0)
+      : Number(m.cumplimientoVelocidad ?? 0);
     const cumplimientoCap = Math.max(0, Math.min(cumplimiento, 120));
 
     const cumplimientoValue = document.getElementById("cumplimientoValue");
@@ -133,14 +140,44 @@ async function loadMachineData() {
     const cantidadTurnoEl = document.getElementById("cantidadTurno");
     if (cantidadTurnoEl) cantidadTurnoEl.textContent = m.cantidadTurno || "0";
 
+    // Velocidad neta (descuenta cambio+ajuste) cuando hay P75; sino vel. promedio
     const velPromCardEl = document.getElementById("velPromCard");
+    const velPromLabelEl = document.getElementById("velPromLabel");
     if (velPromCardEl) {
-      velPromCardEl.textContent = m.velocidadPromedioCorrida || "0";
+      if (tieneP75) {
+        velPromCardEl.textContent = m.velNetaCorridaFmt || "0";
+        if (velPromLabelEl) velPromLabelEl.textContent = "Vel. Neta";
+      } else {
+        velPromCardEl.textContent = m.velocidadPromedioCorrida || "0";
+        if (velPromLabelEl) velPromLabelEl.textContent = "Promedio";
+      }
     }
 
+    // Objetivo: P75 neto cuando hay datos, sino objetivo histórico
     const velObjetivoCardEl = document.getElementById("velObjetivoCard");
+    const velObjetivoLabelEl = document.getElementById("velObjetivoLabel");
     if (velObjetivoCardEl) {
-      velObjetivoCardEl.textContent = m.velocidadObjetivo || "0";
+      if (tieneP75) {
+        velObjetivoCardEl.textContent = m.velNetaP75Fmt || "0";
+        if (velObjetivoLabelEl) velObjetivoLabelEl.textContent = `P75 neta (${muestrasP75}crridas)`;
+      } else {
+        velObjetivoCardEl.textContent = m.velocidadObjetivo || "0";
+        if (velObjetivoLabelEl) velObjetivoLabelEl.textContent = "Objetivo";
+      }
+    }
+
+    // Fila cambio+ajuste: solo visible cuando hay P75
+    const cambioAjusteRow = document.getElementById("cambioAjusteRow");
+    const cambioAjusteActualEl = document.getElementById("cambioAjusteActual");
+    const cambioAjusteP75El    = document.getElementById("cambioAjusteP75");
+    if (cambioAjusteRow) {
+      if (tieneP75 && m.cambioAjusteP75Seg > 0) {
+        cambioAjusteRow.style.display = "flex";
+        if (cambioAjusteActualEl) cambioAjusteActualEl.textContent = m.cambioAjusteCorrida || "--";
+        if (cambioAjusteP75El)    cambioAjusteP75El.textContent    = m.cambioAjusteP75 || "--";
+      } else {
+        cambioAjusteRow.style.display = "none";
+      }
     }
 
     const levelClasses = ["low", "medium", "high"];
@@ -181,7 +218,7 @@ async function loadMachineData() {
     }
 
     // =========================
-    // MICROPAROS ACTUAL vs BENCHMARK
+    // MICROPAROS ACTUAL vs BENCHMARK (P75 cuando disponible)
     // =========================
     const microparosActualEl = document.getElementById("microparosActual");
     const microparosBenchmarkEl = document.getElementById("microparosBenchmark");
@@ -194,8 +231,27 @@ async function loadMachineData() {
     const tiempoMicroDeltaEl = document.getElementById("tiempoMicroparosDelta");
 
     const actualMicro = Number(m.microparosActual ?? 0);
-    const benchMicro = Number(m.microparosBenchmark ?? 0);
-    const deltaMicro = Number(m.microparosDelta ?? (actualMicro - benchMicro));
+
+    // Cuando hay P75 usamos microparosP75 como meta; si no, el benchmark clásico
+    const benchMicro = tieneP75
+      ? Number(m.microparosP75 ?? 0)
+      : Number(m.microparosBenchmark ?? 0);
+
+    const benchTiempo = tieneP75
+      ? (m.tiempoTmProdP75 || "00:00:00")
+      : (m.tiempoMicroparosBenchmark || "00:00:00");
+
+    const parosPorHoraBench = tieneP75
+      ? Number(m.parosPorHoraP75 ?? 0)
+      : Number(m.parosPorHoraBenchmark ?? 0);
+
+    // Etiquetas de meta
+    const microMetaLabelEl = document.getElementById("microMetaLabel");
+    const parosMetaLabelEl = document.getElementById("parosMetaLabel");
+    if (microMetaLabelEl) microMetaLabelEl.textContent = tieneP75 ? `Meta P75 (${muestrasP75}crridas)` : "Meta";
+    if (parosMetaLabelEl) parosMetaLabelEl.textContent = tieneP75 ? `Meta P75` : "Meta";
+
+    const deltaMicro = actualMicro - benchMicro;
     const deltaMicroText = deltaMicro < 0
       ? `${Math.abs(deltaMicro)} menos que meta`
       : deltaMicro > 0
@@ -203,18 +259,24 @@ async function loadMachineData() {
         : "Igual a la meta";
 
     const actualTiempo = m.tiempoMicroparosActual || "00:00:00";
-    const benchTiempo = m.tiempoMicroparosBenchmark || "00:00:00";
-    const tiempoDeltaSeg = Number(m.tiempoMicroparosDeltaSeg ?? 0);
+
+    // Delta tiempo: actual TM producción vs benchmark
+    const actualTmSeg   = Number(m.tiempoMicroparosActualSeg ?? 0);
+    const benchTmSeg    = tieneP75
+      ? Number(m.segTmProdP75 ?? 0)
+      : Number(m.tiempoMicroparosBenchmarkSeg ?? 0);
+    const tiempoDeltaSeg = actualTmSeg - benchTmSeg;
+    const tiempoDeltaFmt = m.tiempoMicroparosDelta || "00:00:00";
     const tiempoDeltaTexto = tiempoDeltaSeg < 0
-      ? `${m.tiempoMicroparosDelta} menos que meta`
+      ? `${tiempoDeltaFmt} menos que meta`
       : tiempoDeltaSeg > 0
-        ? `${m.tiempoMicroparosDelta} más que meta`
+        ? `${tiempoDeltaFmt} más que meta`
         : "Igual a la meta";
 
     if (microparosActualEl) microparosActualEl.textContent = actualMicro;
     if (microparosBenchmarkEl) microparosBenchmarkEl.textContent = benchMicro;
     if (parosPorHoraActualEl) parosPorHoraActualEl.textContent = (Number(m.parosPorHoraActual ?? 0)).toFixed(2);
-    if (parosPorHoraBenchmarkEl) parosPorHoraBenchmarkEl.textContent = (Number(m.parosPorHoraBenchmark ?? 0)).toFixed(2);
+    if (parosPorHoraBenchmarkEl) parosPorHoraBenchmarkEl.textContent = parosPorHoraBench.toFixed(2);
     if (microparosDeltaEl) {
       microparosDeltaEl.textContent = deltaMicroText;
       microparosDeltaEl.className = "delta-status";
@@ -297,13 +359,16 @@ async function loadMachineData() {
     // =========================
     const snapNow = Date.now();
     const safeNum = (v) => { const n = Number(v ?? 0); return isNaN(n) ? 0 : n; };
+    const _velTrendValue = tieneP75
+      ? safeNum(m.velNetaCorrida)
+      : safeNum(m.velocidadPromedioCorridaRaw ?? m.velocidadPromedioCorrida);
     _trendHistory.push({
       ts:             snapNow,
       oee:            safeNum(m.oee),
       disponibilidad: safeNum(m.disponibilidad),
       eficiencia:     safeNum(m.rendimiento),
       calidad:        safeNum(m.calidad),
-      velProm:        safeNum(m.velocidadPromedioCorridaRaw ?? m.velocidadPromedioCorrida),
+      velProm:        _velTrendValue,
       microActual:    safeNum(m.microparosActual),
       parosHora:      safeNum(m.parosPorHoraActual)
     });
@@ -326,7 +391,7 @@ async function loadMachineData() {
     setTrendArrow("trendDisp",      safeNum(m.disponibilidad),          r?.disponibilidad, false);
     setTrendArrow("trendEfic",      safeNum(m.rendimiento),             r?.eficiencia,     false);
     setTrendArrow("trendCalidad",   safeNum(m.calidad),                 r?.calidad,        false);
-    setTrendArrow("trendVelProm",   safeNum(m.velocidadPromedioCorridaRaw ?? m.velocidadPromedioCorrida), r?.velProm, false);
+    setTrendArrow("trendVelProm",   _velTrendValue, r?.velProm, false);
     setTrendArrow("trendMicro",     safeNum(m.microparosActual),        r?.microActual,    true);
     setTrendArrow("trendParosHora", safeNum(m.parosPorHoraActual),      r?.parosHora,      true);
 
