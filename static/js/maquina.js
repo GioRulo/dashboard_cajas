@@ -98,10 +98,16 @@ async function loadMachineData() {
       medium: "#FF9F0A",
       high: "#00FF66"
     };
-    const cumplimientoColor = colorMap[level] || "#D9B300";
+    const cumplimientoColor = colorMap[level] || "#F5A623";
 
     if (cumplimientoBar) {
       cumplimientoBar.style.background = cumplimientoColor;
+    }
+
+    const velActualEl = document.getElementById("velActualDisplay");
+    if (velActualEl) {
+      const velVal = m.velocidadPiezasPorHora || "0";
+      velActualEl.textContent = `${velVal} pzas/hr`;
     }
 
     // =========================
@@ -164,7 +170,7 @@ async function loadMachineData() {
       panelCumpl.style.borderColor = borderColors[level] || "rgba(217,179,0,0.45)";
       panelCumpl.style.boxShadow   = `0 0 18px ${glowColors[level] || "transparent"}`;
       const cumplTitle = panelCumpl.querySelector(".panel-title");
-      if (cumplTitle) cumplTitle.style.background = titleGradients[level] || "linear-gradient(90deg,#D9B300 0%,#ffdf5d 100%)";
+      if (cumplTitle) cumplTitle.style.background = titleGradients[level] || "linear-gradient(90deg,#F5A623 0%,#FFBD4A 100%)";
     }
 
     // =========================
@@ -241,7 +247,7 @@ async function loadMachineData() {
         high:   "rgba(0,255,102,0.18)"
       };
       const microTitleGradients = {
-        none:   "linear-gradient(90deg,#D9B300 0%,#ffdf5d 100%)",
+        none:   "linear-gradient(90deg,#F5A623 0%,#FFBD4A 100%)",
         low:    "linear-gradient(90deg,#c0392b 0%,#ff6b6b 100%)",
         medium: "linear-gradient(90deg,#c07000 0%,#ffb830 100%)",
         high:   "linear-gradient(90deg,#007a33 0%,#00e05a 100%)"

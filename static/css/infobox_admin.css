@@ -2,8 +2,8 @@
 body{
   margin:0;
   font-family: Arial Black, Arial, sans-serif;
-  background:#000;
-  color:#D9B300;
+  background:#1A1A1A;
+  color:#F5A623;
 }
 
 .top{
@@ -22,16 +22,16 @@ body{
   margin-bottom:12px;
 }
 button{
-  background:#111;
-  border:2px solid #D9B300;
-  color:#D9B300;
+  background:#252525;
+  border:2px solid #F5A623;
+  color:#F5A623;
   padding:10px 14px;
   border-radius:12px;
   font-weight:900;
   cursor:pointer;
 }
 button.primary{
-  background:#D9B300;
+  background:#F5A623;
   color:#000;
 }
 button.danger{
@@ -51,12 +51,12 @@ button.danger{
 }
 th{
   text-align:left;
-  color:#D9B300;
+  color:#F5A623;
   font-size:14px;
   padding:0 8px;
 }
 td{
-  background:#0b0b0b;
+  background:#1E1E1E;
   border:2px solid #222;
   padding:10px 8px;
 }
@@ -65,7 +65,7 @@ tr td:last-child{ border-radius:0 14px 14px 0; }
 
 input[type="text"], input[type="number"], select{
   width:100%;
-  background:#111;
+  background:#252525;
   border:2px solid #333;
   color:#fff;
   padding:10px;

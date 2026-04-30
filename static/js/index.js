@@ -46,7 +46,7 @@ async function loadData() {
       // 🟥 Apagada
       if (m.apagada) {
         cardHTML += `
-          <h2><a href="${machineUrl}" style="color:#D9B300;text-decoration:underline;">${m.nombre}</a></h2>
+          <h2><a href="${machineUrl}" style="color:#F5A623;text-decoration:underline;">${m.nombre}</a></h2>
           <div class="apagada">🔌 MAQUINA APAGADA</div>
         </div>`;
         container.innerHTML += cardHTML;
@@ -56,7 +56,7 @@ async function loadData() {
       // 🟥 Sin trabajo cargado
       if (m.estado === "SIN TRABAJO CARGADO") {
         cardHTML += `
-          <h2><a href="${machineUrl}" style="color:#D9B300;text-decoration:underline;">${m.nombre}</a></h2>
+          <h2><a href="${machineUrl}" style="color:#F5A623;text-decoration:underline;">${m.nombre}</a></h2>
           <div class="sin-trabajo">🚫 SIN TRABAJO CARGADO</div>
         </div>`;
         container.innerHTML += cardHTML;
@@ -69,7 +69,7 @@ async function loadData() {
       // 🟡 Tarjeta normal
       cardHTML += `
         <div class="estado ${estadoClass}">${m.estado}</div>
-        <h2><a href="${machineUrl}" style="color:#D9B300;text-decoration:underline;">${m.nombre}</a></h2>
+        <h2><a href="${machineUrl}" style="color:#F5A623;text-decoration:underline;">${m.nombre}</a></h2>
 
         <div class="data-row"><span class="data-label">Cantidad Fabricada:</span><span class="data-value">${m.cantidad}</span></div>
         <div class="data-row"><span class="data-label">Cambios:</span><span class="data-value">${m.Trabajos}</span></div>

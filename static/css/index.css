@@ -1,6 +1,6 @@
 body {
-  background: #000;
-  color: #D9B300;
+  background: #1A1A1A;
+  color: #F5A623;
   font-family: 'Arial Black', sans-serif;
   margin: 0;
   overflow-x: hidden;
@@ -20,8 +20,8 @@ body {
   text-align: center;
   font-size: 3vw;
   margin: 1vw 0 0.5vw 0;
-  color: #D9B300;
-  text-shadow: 0 0 20px #D9B30055;
+  color: #F5A623;
+  text-shadow: 0 0 20px #F5A62355;
 }
 
 /* Dot del sistema */
@@ -52,11 +52,11 @@ body {
 
 /* 🟡 Tarjetas */
 .card {
-  background: #111;
-  border: 3px solid #D9B300;
+  background: #252525;
+  border: 3px solid #F5A623;
   border-radius: 20px;
   padding: 1.8vw 1.2vw;
-  box-shadow: 0 0 25px #D9B30033;
+  box-shadow: 0 0 25px #F5A62333;
   position: relative;
   min-height: 350px;
   overflow: hidden;
@@ -65,7 +65,7 @@ body {
 .card h2 {
   font-size: 1.8vw;
   text-align: center;
-  color: #D9B300;
+  color: #F5A623;
   margin: 0.8vw 0 1vw 0;
 }
 
@@ -94,7 +94,7 @@ body {
 }
 
 .data-label {
-  color: #D9B300;
+  color: #F5A623;
   font-weight: bold;
 }
 .data-value {
@@ -108,13 +108,13 @@ body {
   margin-top: 0.5vw;
 }
 .progress-container {
-  background: #222;
+  background: #2A2A2A;
   border-radius: 10px;
   height: 1vw;
   overflow: hidden;
   margin-bottom: 0.8vw;
 }
-.progress-real { background: #D9B300; height: 100%; width: 0%; transition: width 1s; }
+.progress-real { background: #F5A623; height: 100%; width: 0%; transition: width 1s; }
 .progress-teorico { background: #198A00; height: 100%; width: 0%; transition: width 1s; }
 .progress-shift { background: #F54927; height: 100%; width: 0%; transition: width 1s; }
 
@@ -206,7 +206,7 @@ body {
   background: transparent;
   border: none;
   font-size: 1.6rem;
-  color: rgba(217,179,0,0.45);
+  color: rgba(245,166,35,0.45);
   cursor: pointer;
   padding: 4px 6px;
   border-radius: 8px;
@@ -214,8 +214,8 @@ body {
   line-height: 1;
 }
 .cfg-gear-btn:hover {
-  color: #D9B300;
-  background: rgba(217,179,0,0.1);
+  color: #F5A623;
+  background: rgba(245,166,35,0.1);
 }
 
 /* ── Password modal ── */
@@ -230,8 +230,8 @@ body {
 }
 
 .cfg-modal {
-  background: #111;
-  border: 2px solid rgba(217,179,0,0.5);
+  background: #252525;
+  border: 2px solid rgba(245,166,35,0.5);
   border-radius: 20px;
   padding: 32px 28px 26px;
   width: min(380px, 90vw);
@@ -241,7 +241,7 @@ body {
 .cfg-modal-title {
   font-size: 1.2rem;
   font-weight: 900;
-  color: #D9B300;
+  color: #F5A623;
   margin-bottom: 8px;
 }
 
@@ -255,7 +255,7 @@ body {
 .cfg-modal-input {
   width: 100%;
   background: #1a1a1a;
-  border: 1.5px solid rgba(217,179,0,0.4);
+  border: 1.5px solid rgba(245,166,35,0.4);
   border-radius: 10px;
   padding: 11px 14px;
   color: #fff;
@@ -264,7 +264,7 @@ body {
   outline: none;
   box-sizing: border-box;
 }
-.cfg-modal-input:focus { border-color: #D9B300; }
+.cfg-modal-input:focus { border-color: #F5A623; }
 
 .cfg-modal-err {
   color: #FF3B30;
@@ -294,17 +294,17 @@ body {
 
 .cfg-modal-cancel {
   background: transparent;
-  border-color: rgba(217,179,0,0.3);
-  color: #D9B300;
+  border-color: rgba(245,166,35,0.3);
+  color: #F5A623;
 }
-.cfg-modal-cancel:hover { background: rgba(217,179,0,0.1); }
+.cfg-modal-cancel:hover { background: rgba(245,166,35,0.1); }
 
 .cfg-modal-ok {
-  background: #D9B300;
+  background: #F5A623;
   color: #000;
-  border-color: #D9B300;
+  border-color: #F5A623;
 }
-.cfg-modal-ok:hover { background: #ffdf5d; border-color: #ffdf5d; }
+.cfg-modal-ok:hover { background: #FFBD4A; border-color: #FFBD4A; }
 
 @media (max-width: 600px) {
   .cfg-gear-btn { font-size: 1.3rem; right: 12px; }
@@ -320,8 +320,8 @@ body {
   flex-wrap: wrap;
   gap: 10px;
   padding: 8px 20px;
-  background: #0d0d0d;
-  border-bottom: 1px solid rgba(217,179,0,0.15);
+  background: #1A1A1A;
+  border-bottom: 1px solid rgba(245,166,35,0.15);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
   position: relative;
   z-index: 5;
@@ -341,7 +341,7 @@ body {
   width: 36px; height: 20px;
   background: #2a2a2a;
   border-radius: 10px;
-  border: 1.5px solid rgba(217,179,0,0.3);
+  border: 1.5px solid rgba(245,166,35,0.3);
   position: relative;
   transition: background 0.2s, border-color 0.2s;
   flex-shrink: 0;
@@ -356,12 +356,12 @@ body {
   transition: transform 0.2s, background 0.2s;
 }
 .ss-toggle-input:checked ~ .ss-pill {
-  background: rgba(217,179,0,0.25);
-  border-color: #D9B300;
+  background: rgba(245,166,35,0.25);
+  border-color: #F5A623;
 }
 .ss-toggle-input:checked ~ .ss-pill::after {
   transform: translateX(16px);
-  background: #D9B300;
+  background: #F5A623;
 }
 
 .ss-label {
@@ -373,30 +373,30 @@ body {
 .ss-sep {
   width: 1px;
   height: 18px;
-  background: rgba(217,179,0,0.2);
+  background: rgba(245,166,35,0.2);
   flex-shrink: 0;
 }
 
 .ss-interval {
   width: 52px;
-  background: #111;
-  border: 1px solid rgba(217,179,0,0.3);
+  background: #252525;
+  border: 1px solid rgba(245,166,35,0.3);
   border-radius: 6px;
   padding: 4px 6px;
-  color: #D9B300;
+  color: #F5A623;
   font-size: 0.82rem;
   font-family: monospace;
   text-align: center;
   outline: none;
 }
-.ss-interval:focus { border-color: #D9B300; }
+.ss-interval:focus { border-color: #F5A623; }
 
 /* Machine dropdown */
 .ss-drop-wrap { position: relative; }
 
 .ss-drop-btn {
   background: transparent;
-  border: 1px solid rgba(217,179,0,0.3);
+  border: 1px solid rgba(245,166,35,0.3);
   border-radius: 7px;
   color: #aaa;
   font-size: 0.78rem;
@@ -409,15 +409,15 @@ body {
   white-space: nowrap;
   transition: border-color 0.15s, color 0.15s;
 }
-.ss-drop-btn:hover { border-color: #D9B300; color: #D9B300; }
+.ss-drop-btn:hover { border-color: #F5A623; color: #F5A623; }
 .ss-arrow { font-size: 0.65rem; opacity: 0.7; }
 
 .ss-drop-panel {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  background: #111;
-  border: 1px solid rgba(217,179,0,0.3);
+  background: #252525;
+  border: 1px solid rgba(245,166,35,0.3);
   border-radius: 10px;
   min-width: 200px;
   max-height: 280px;
@@ -430,12 +430,12 @@ body {
   display: flex;
   gap: 6px;
   padding: 8px 10px 6px;
-  border-bottom: 1px solid rgba(217,179,0,0.12);
+  border-bottom: 1px solid rgba(245,166,35,0.12);
 }
 
 .ss-drop-action {
   background: transparent;
-  border: 1px solid rgba(217,179,0,0.25);
+  border: 1px solid rgba(245,166,35,0.25);
   border-radius: 5px;
   color: #888;
   font-size: 0.72rem;
@@ -444,7 +444,7 @@ body {
   font-family: inherit;
   transition: border-color 0.15s, color 0.15s;
 }
-.ss-drop-action:hover { border-color: #D9B300; color: #D9B300; }
+.ss-drop-action:hover { border-color: #F5A623; color: #F5A623; }
 
 .ss-machine-list { padding: 6px 0; }
 
@@ -456,10 +456,10 @@ body {
   cursor: pointer;
   transition: background 0.1s;
 }
-.ss-machine-row:hover { background: rgba(217,179,0,0.06); }
+.ss-machine-row:hover { background: rgba(245,166,35,0.06); }
 
 .ss-machine-row input[type="checkbox"] {
-  accent-color: #D9B300;
+  accent-color: #F5A623;
   width: 14px; height: 14px;
   cursor: pointer;
 }
@@ -481,7 +481,7 @@ body {
 
 .ss-next-txt {
   font-size: 0.78rem;
-  color: #D9B300;
+  color: #F5A623;
   white-space: nowrap;
   max-width: 180px;
   overflow: hidden;
@@ -491,13 +491,13 @@ body {
 .ss-track {
   width: 100px;
   height: 4px;
-  background: rgba(217,179,0,0.15);
+  background: rgba(245,166,35,0.15);
   border-radius: 2px;
   overflow: hidden;
 }
 .ss-fill {
   height: 100%;
-  background: #D9B300;
+  background: #F5A623;
   border-radius: 2px;
   width: 0%;
   transition: width 0.9s linear;
@@ -512,7 +512,7 @@ body {
 
 .ss-stop {
   background: transparent;
-  border: 1px solid rgba(217,179,0,0.3);
+  border: 1px solid rgba(245,166,35,0.3);
   border-radius: 6px;
   color: #888;
   font-size: 0.75rem;
@@ -534,7 +534,7 @@ body {
   position: fixed;
   bottom: 0; left: 0; right: 0;
   background: rgba(0,0,0,0.88);
-  border-top: 1px solid rgba(217,179,0,0.3);
+  border-top: 1px solid rgba(245,166,35,0.3);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -551,7 +551,7 @@ body {
 }
 .ss-ov-next {
   font-size: 0.82rem;
-  color: #D9B300;
+  color: #F5A623;
   font-family: -apple-system, sans-serif;
   font-weight: 600;
   white-space: nowrap;
@@ -560,13 +560,13 @@ body {
   flex: 1;
   min-width: 80px;
   height: 3px;
-  background: rgba(217,179,0,0.15);
+  background: rgba(245,166,35,0.15);
   border-radius: 2px;
   overflow: hidden;
 }
 .ss-ov-fill {
   height: 100%;
-  background: #D9B300;
+  background: #F5A623;
   width: 0%;
   transition: width 0.9s linear;
 }
@@ -578,7 +578,7 @@ body {
 }
 .ss-ov-stop {
   background: transparent;
-  border: 1px solid rgba(217,179,0,0.3);
+  border: 1px solid rgba(245,166,35,0.3);
   border-radius: 6px;
   color: #888;
   font-size: 0.72rem;

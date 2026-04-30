@@ -2,8 +2,8 @@
 html, body { height: 100%; margin: 0; }
 
 body{
-  background:#000;
-  color:#D9B300;
+  background:#1A1A1A;
+  color:#F5A623;
   font-family:'Arial Black', sans-serif;
   overflow:hidden;
 }
@@ -39,8 +39,8 @@ body{
 
 .machine-title{
   font-size: clamp(30px, 2.4vw, 64px);
-  color:#D9B300;
-  text-shadow: 0 0 20px #D9B30055;
+  color:#F5A623;
+  text-shadow: 0 0 20px #F5A62355;
   line-height:1.05;
   white-space: nowrap;
   overflow: hidden;
@@ -54,7 +54,7 @@ body{
   border-radius: 16px;
   font-size: clamp(18px, 1.2vw, 34px);
   font-weight: 900;
-  background:#222;
+  background:#2A2A2A;
   color:#fff;
   border: 2px solid #444;
   box-shadow: 0 0 14px rgba(0,0,0,0.6);
@@ -91,9 +91,9 @@ body{
 ========================= */
 .media-wrap{
   background:#0b0b0b;
-  border: 3px solid #D9B300;
+  border: 3px solid #F5A623;
   border-radius: 20px;
-  box-shadow: 0 0 25px #D9B30033;
+  box-shadow: 0 0 25px #F5A62333;
   overflow:hidden;
   position:relative;
   height: 100%;
@@ -103,7 +103,7 @@ body{
 .media{
   width:100%;
   height:100%;
-  background:#000;
+  background:#1A1A1A;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -122,7 +122,7 @@ body{
   left: 14px;
   padding: 8px 12px;
   background: rgba(0,0,0,0.55);
-  border: 1px solid rgba(217,179,0,0.35);
+  border: 1px solid rgba(245,166,35,0.35);
   border-radius: 12px;
   color:#fff;
   font-size: clamp(12px, 1.0vw, 20px);
@@ -147,11 +147,11 @@ body{
 }
 
 .kpi-card{
-  background:#111;
-  border: 2px solid #D9B300;
+  background:#252525;
+  border: 2px solid #F5A623;
   border-radius: 16px;
   padding: 8px;
-  box-shadow: 0 0 10px #D9B30018;
+  box-shadow: 0 0 10px #F5A62318;
   min-height: 0;
   display:flex;
   align-items:center;
@@ -162,7 +162,7 @@ body{
 .kpi-title{
   font-size: 1.3vw;
   margin-bottom: 8px;
-  text-shadow: 0 0 12px #D9B30044;
+  text-shadow: 0 0 12px #F5A62344;
 }
 */
 
@@ -187,13 +187,13 @@ body{
 
 .donut-bg{
   fill:none;
-  stroke:#222;
+  stroke:#2A2A2A;
   stroke-width: 11;
 }
 
 .donut-fg{
   fill:none;
-  stroke:#D9B300;
+  stroke:#F5A623;
   stroke-width: 11;
   stroke-linecap: round;
 }
@@ -231,7 +231,7 @@ body{
   color:#fff;
   font-size: 1.15vw;
 }
-.kpi-meta .lbl{ color:#D9B300; }
+.kpi-meta .lbl{ color:#F5A623; }
 .kpi-meta .val{ color:#fff; }
 */
 
@@ -251,7 +251,7 @@ body{
 }
 
 .ticker-badge{
-  background:#D9B300;
+  background:#F5A623;
   color:#000;
   border-radius: 14px;
   padding: 10px 18px;
@@ -296,8 +296,8 @@ body{
 .ticker.low .ticker-text { color: #ffffff; }
 
 .ticker.med .ticker-text {
-  color: #D9B300;
-  text-shadow: 0 0 18px rgba(217,179,0,0.35);
+  color: #F5A623;
+  text-shadow: 0 0 18px rgba(245,166,35,0.35);
 }
 
 .ticker.high{
