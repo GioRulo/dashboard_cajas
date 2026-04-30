@@ -162,17 +162,17 @@ async function loadMachineData() {
       const borderColors = {
         low:    "rgba(255,59,48,0.85)",
         medium: "rgba(255,159,10,0.85)",
-        high:   "rgba(0,255,102,0.85)"
+        high:   "rgba(0,255,0,0.85)"
       };
       const glowColors = {
         low:    "rgba(255,59,48,0.18)",
         medium: "rgba(255,159,10,0.18)",
-        high:   "rgba(0,255,102,0.18)"
+        high:   "rgba(0,255,0,0.18)"
       };
       const titleGradients = {
-        low:    "linear-gradient(90deg,#c0392b 0%,#ff6b6b 100%)",
+        low:    "linear-gradient(90deg,#c62828 0%,#ff3b30 100%)",
         medium: "linear-gradient(90deg,#c07000 0%,#ffb830 100%)",
-        high:   "linear-gradient(90deg,#007a33 0%,#00e05a 100%)"
+        high:   "linear-gradient(90deg,#00b800 0%,#00FF00 100%)"
       };
       panelCumpl.style.borderColor = borderColors[level] || "rgba(217,179,0,0.45)";
       panelCumpl.style.boxShadow   = `0 0 18px ${glowColors[level] || "transparent"}`;
@@ -245,19 +245,19 @@ async function loadMachineData() {
         none:   "rgba(217,179,0,0.45)",
         low:    "rgba(255,59,48,0.85)",
         medium: "rgba(255,159,10,0.85)",
-        high:   "rgba(0,255,102,0.85)"
+        high:   "rgba(0,255,0,0.85)"
       };
       const microGlowColors = {
         none:   "transparent",
         low:    "rgba(255,59,48,0.18)",
         medium: "rgba(255,159,10,0.18)",
-        high:   "rgba(0,255,102,0.18)"
+        high:   "rgba(0,255,0,0.18)"
       };
       const microTitleGradients = {
         none:   "linear-gradient(90deg,#F5A623 0%,#FFBD4A 100%)",
-        low:    "linear-gradient(90deg,#c0392b 0%,#ff6b6b 100%)",
+        low:    "linear-gradient(90deg,#c62828 0%,#ff3b30 100%)",
         medium: "linear-gradient(90deg,#c07000 0%,#ffb830 100%)",
-        high:   "linear-gradient(90deg,#007a33 0%,#00e05a 100%)"
+        high:   "linear-gradient(90deg,#00b800 0%,#00FF00 100%)"
       };
       panelMicro.style.borderColor = microBorderColors[microLevel];
       panelMicro.style.boxShadow   = `0 0 18px ${microGlowColors[microLevel]}`;
