@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ machine.nombre }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260627c">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260627e">
 </head>
 <body>
 
@@ -32,28 +32,28 @@
 
 <div class="main-container">
   <div class="kpi-grid-large">
-    <div class="kpi-card-large">
+    <div class="kpi-card-large" id="kpiOEE">
       <div class="kpi-title-large">OEE</div>
       <div class="kpi-val-row">
         <div class="kpi-value-large" id="oeeValue">0%</div>
         <span class="trend-arrow" id="trendOEE"></span>
       </div>
     </div>
-    <div class="kpi-card-large">
+    <div class="kpi-card-large" id="kpiDisp">
       <div class="kpi-title-large">Disponibilidad</div>
       <div class="kpi-val-row">
         <div class="kpi-value-large" id="disponibilidad">0%</div>
         <span class="trend-arrow" id="trendDisp"></span>
       </div>
     </div>
-    <div class="kpi-card-large">
+    <div class="kpi-card-large" id="kpiEfic">
       <div class="kpi-title-large">Eficiencia</div>
       <div class="kpi-val-row">
         <div class="kpi-value-large" id="rendimiento">0%</div>
         <span class="trend-arrow" id="trendEfic"></span>
       </div>
     </div>
-    <div class="kpi-card-large">
+    <div class="kpi-card-large" id="kpiCalidad">
       <div class="kpi-title-large">Calidad</div>
       <div class="kpi-val-row">
         <div class="kpi-value-large" id="calidad">0%</div>
@@ -226,7 +226,7 @@
 <script>
   const machineId = {{ machine.id | tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260627c"></script>
+<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260627e"></script>
 
 </body>
 </html>

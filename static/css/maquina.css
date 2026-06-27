@@ -545,7 +545,24 @@ h1 {
   align-items: center;
   justify-content: center;
   min-height: 0;
+  transition: border-color 0.5s ease, box-shadow 0.5s ease;
 }
+
+.kpi-card-large.kpi-red {
+  border-color: rgba(255,59,48,0.9);
+  box-shadow: 0 0 22px rgba(255,59,48,0.35);
+}
+.kpi-card-large.kpi-orange {
+  border-color: rgba(255,159,10,0.9);
+  box-shadow: 0 0 22px rgba(255,159,10,0.30);
+}
+.kpi-card-large.kpi-green {
+  border-color: rgba(48,209,88,0.9);
+  box-shadow: 0 0 22px rgba(48,209,88,0.30);
+}
+.kpi-card-large.kpi-red .kpi-value-large    { color: #ff5b50; }
+.kpi-card-large.kpi-orange .kpi-value-large { color: #ffab2e; }
+.kpi-card-large.kpi-green .kpi-value-large  { color: #4be05a; }
 
 .kpi-title-large {
   font-size: 1.5vw;

@@ -535,6 +535,27 @@ async function loadMachineData() {
     if (calidadEl) calidadEl.textContent = `${m.calidad ?? 0}%`;
 
     // =========================
+    // REORDEN DE KPIS POR ESTADO (rojo → naranja → verde) — tiempo real
+    // =========================
+    const kpiCards = [
+      { id: "kpiOEE",     value: m.oee },
+      { id: "kpiDisp",    value: m.disponibilidad },
+      { id: "kpiEfic",    value: m.rendimiento },
+      { id: "kpiCalidad", value: m.calidad },
+    ];
+    const kpiRank = { red: 0, orange: 1, green: 2 };
+    kpiCards.forEach((k, idx) => {
+      const card = document.getElementById(k.id);
+      if (!card) return;
+      const n = Number(k.value);
+      const v = Number.isFinite(n) ? n : 0;
+      const lvl = v < 70 ? "red" : v < 90 ? "orange" : "green";
+      card.classList.remove("kpi-red", "kpi-orange", "kpi-green");
+      card.classList.add("kpi-" + lvl);
+      card.style.order = String(kpiRank[lvl] * 10 + idx);
+    });
+
+    // =========================
     // TREND ARROWS — 30-min comparison
     // =========================
     const snapNow = Date.now();
