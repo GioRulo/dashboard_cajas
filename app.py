@@ -1923,7 +1923,6 @@ def _ai_enabled():
     return str(val).strip().lower() in ("1", "true", "yes", "si")
 
 def ai_loop():
-    interval = int(get_setting("ai", "interval_sec", "AI_INTERVAL_SEC", "600") or 600)
     MAX_LEN = 220
 
     import random
@@ -1954,8 +1953,14 @@ def ai_loop():
                 time.sleep(2)
                 continue
 
+            interval = int(get_setting("ai", "interval_sec", "AI_INTERVAL_SEC", "600") or 600)
+
             with CACHE_LOCK:
                 machines = list(DATA_CACHE["machines"])
+
+            if not machines:
+                time.sleep(5)
+                continue
 
             for m in machines:
                 if m.get("apagada") or m.get("estado") in ("SIN TRABAJO CARGADO", "APAGADA"):

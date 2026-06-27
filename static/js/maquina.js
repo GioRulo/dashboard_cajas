@@ -615,7 +615,7 @@ async function loadAiTicker() {
       return;
     }
 
-    wrap.style.display = "flex";
+    wrap.style.display = "block";
 
     const txt = (data.text || "").trim();
     const ts = (data.ts || "").trim();
@@ -631,7 +631,7 @@ async function loadAiTicker() {
     textEl.textContent = nextText;
 
     requestAnimationFrame(() => {
-      const viewport = wrap.querySelector(".ai-ticker-viewport");
+      const viewport = wrap;
       if (!viewport) return;
 
       const vw = viewport.clientWidth;
