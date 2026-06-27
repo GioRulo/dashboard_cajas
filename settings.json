@@ -8,7 +8,7 @@
   "ai": {
     "api_key": "",
     "model": "",
-    "enabled": "false",
+    "enabled": "true",
     "interval_sec": ""
   },
   "infobox": {
