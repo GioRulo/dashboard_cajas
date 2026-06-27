@@ -1351,13 +1351,12 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
     merma = int(snap_row.get("totalMerma") or 0)
     comida_turno_seg = int(snap_row.get("totalComidaTurnoSeg") or 0)
     comida_corrida_seg = int(snap_row.get("comidaCorridaSeg") or 0)
-    # Paro de comida: cuando existe en el turno o en la corrida se descuentan 30 min
-    # fijos (la comida oficial dura 30 min) para que no penalice velocidades ni desempeño.
-    COMIDA_DESCUENTO_SEG = 30 * 60
-    if comida_turno_seg > 0:
-        comida_turno_seg = COMIDA_DESCUENTO_SEG
-    if comida_corrida_seg > 0:
-        comida_corrida_seg = COMIDA_DESCUENTO_SEG
+    # Paro de comida: se descuenta el tiempo real pero como máximo 30 min (la comida
+    # oficial dura 30 min) para que no penalice velocidades ni desempeño. Si el paro real
+    # fue menor se descuenta lo real; si fue mayor, solo se exenta hasta 30 min.
+    COMIDA_DESCUENTO_MAX_SEG = 30 * 60
+    comida_turno_seg = min(comida_turno_seg, COMIDA_DESCUENTO_MAX_SEG)
+    comida_corrida_seg = min(comida_corrida_seg, COMIDA_DESCUENTO_MAX_SEG)
     # Descuenta tiempo de comida del tiempo muerto (no debe penalizar la máquina)
     muerto_seg = max(0, int(snap_row.get("totalMuertoSeg") or 0) - comida_turno_seg)
     prod_seg = int(snap_row.get("totalProduccionSeg") or 0)
