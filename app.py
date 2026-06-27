@@ -1923,10 +1923,9 @@ def _ai_enabled():
     return str(val).strip().lower() in ("1", "true", "yes", "si")
 
 def ai_loop():
-    MAX_LEN = 220
+    MAX_LEN = 320
 
     import random
-    import re
 
     def band(x, low, high):
         try:
@@ -1996,32 +1995,52 @@ def ai_loop():
                     "Eres un supervisor industrial de piso en una planta que fabrica cajas de cartón corrugado "
                     "en máquinas flexográficas y de conversión. "
                     "Hablas como supervisor de producción con lenguaje claro, directo y simple para operadores. "
-                    "Tu mensaje debe ayudar al operador a reaccionar y corregir el rumbo de la corrida. "
-                    "No hables como analista, consultor ni gerente. "
-                    "No uses tecnicismos innecesarios. "
-                    "No inventes fallas específicas, refacciones, mantenimiento, materiales ni áreas. "
-                    "No menciones números exactos. "
-                    "Da una observación breve y una acción inmediata general. "
-                    "Responde SIEMPRE en español. "
-                    "Devuelve solo 1 línea tipo ticker, máximo 160 caracteres."
+                    "Tu mensaje debe ayudar al operador a corregir el rumbo de la corrida AHORA. "
+                    "Sé específico y USA los números clave que te doy (velocidades en piezas por hora, porcentajes, "
+                    "tiempos y cantidad de microparos) para que el operador sepa exactamente qué cambiar. "
+                    "Si la velocidad necesaria es alcanzable, dile claramente a qué velocidad (piezas por hora) debe "
+                    "poner la máquina para llegar al promedio meta de la corrida. "
+                    "Si NO es alcanzable, dile que ponga la máquina a su máxima velocidad estable y se enfoque en "
+                    "reducir paros y tiempos de cambio. "
+                    "Nombra el problema principal de la corrida hasta ahora (velocidad baja, atraso, microparos o "
+                    "tiempos de cambio largos) con su número. "
+                    "No hables como analista ni gerente. No inventes fallas de refacciones, mantenimiento o materiales. "
+                    "Responde SIEMPRE en español. Devuelve 1 sola línea tipo ticker, máximo 260 caracteres."
                 )
 
 
                 seed = random.randint(1, 9999)
+
+                try:
+                    _vel_nec = float(m.get("velNecesaria") or 0)
+                except (TypeError, ValueError):
+                    _vel_nec = 0.0
+                if m.get("velNecAlcanzable") and _vel_nec > 0:
+                    vel_nec_txt = f"{m.get('velNecesariaFmt')} piezas/hora (alcanzable)"
+                else:
+                    vel_nec_txt = "no alcanzable; poner la máquina a su máxima velocidad estable"
+
                 user_prompt = (
                     f"Variante {seed}. "
-                    f"Máquina: {m.get('nombre')}. "
-                    f"Parte actual: {m.get('partActual') or 'sin parte'}. "
-                    f"Estado actual: {m.get('estado')}. "
-                    f"Cumplimiento de velocidad: {band(m.get('cumplimientoVelocidad'), 60, 95)}. "
-                    f"Avance: {'atrasado' if (float(m.get('avanceReal') or 0) + 5) < float(m.get('avanceTeorico') or 0) else 'en línea'}. "
-                    f"Microparos vs meta: {'peor' if (m.get('microparosActual',0) > m.get('microparosBenchmark',0)) else 'mejor o igual'}. "
-                    f"Tiempo de microparos vs meta: {'peor' if (m.get('tiempoMicroparosActualSeg',0) > m.get('tiempoMicroparosBenchmarkSeg',0)) else 'mejor o igual'}. "
-                    f"Frecuencia de paros vs meta: {'peor' if (float(m.get('parosPorHoraActual') or 0) > float(m.get('parosPorHoraBenchmark') or 0)) else 'mejor o igual'}. "
-                    f"OEE: {oee_b}. Disponibilidad: {disp_b}. Rendimiento: {rend_b}. Calidad: {cal_b}. "
-                    f"Último ticker: '{last}'. No repitas exactamente ese texto. "
-                    "Genera una observación operativa breve y una acción inmediata general para operador. "
-                    "Habla como supervisor de piso. Sin números. Sin inventar causas."
+                    f"Máquina: {m.get('nombre')}. Parte: {m.get('partActual') or 'sin parte'}. Estado: {m.get('estado')}. "
+                    f"Velocidad actual de la máquina: {m.get('velocidadPiezasPorHora') or 0} piezas/hora. "
+                    f"Velocidad promedio de esta corrida: {m.get('velocidadPromedioCorrida') or 0} piezas/hora. "
+                    f"Velocidad meta/objetivo: {m.get('velocidadObjetivo') or 0} piezas/hora. "
+                    f"Cumplimiento de velocidad: {m.get('cumplimientoVelocidad') or 0}%. "
+                    f"Velocidad necesaria para llegar al promedio meta de la corrida: {vel_nec_txt}. "
+                    f"Avance real {m.get('avanceReal') or 0}% vs avance teórico {m.get('avanceTeorico') or 0}%. "
+                    f"Tiempo de cambio de modelo de esta corrida {m.get('cambioCorridaFmt')} vs meta {m.get('cambioP75Fmt')}. "
+                    f"Tiempo de ajuste {m.get('ajusteCorridaFmt')} vs meta {m.get('ajusteP75Fmt')}. "
+                    f"Microparos {m.get('microparosActual', 0)} vs meta {m.get('microparosP75', 0)}, "
+                    f"tiempo perdido por microparos {m.get('tiempoMicroparosActual')} vs meta {m.get('tiempoMicroparosBenchmark')}. "
+                    f"Paros por hora {m.get('parosPorHoraActual') or 0} vs meta {m.get('parosPorHoraP75') or 0}. "
+                    f"Tiempo muerto total {m.get('tiempoMuerto')}. "
+                    f"OEE {m.get('oee')}%, Disponibilidad {m.get('disponibilidad')}%, Eficiencia {m.get('rendimiento')}%, Calidad {m.get('calidad')}%. "
+                    f"Último mensaje: '{last}'. No repitas exactamente ese texto. "
+                    "Entrega en 1 línea: (1) el problema principal de la corrida con su número, "
+                    "(2) a qué velocidad en piezas/hora debe poner la máquina para llegar al promedio meta "
+                    "(o que vaya al máximo estable si no es alcanzable), y (3) una acción inmediata concreta. "
+                    "Máximo 260 caracteres."
                 )
 
                 messages = [
@@ -2056,9 +2075,8 @@ def ai_loop():
                     else:
                         chosen = "Operación estable; mantener ritmo y disciplina para sostener el desempeño."
 
-                # Limpieza: 1 línea, sin dígitos
-                chosen = " ".join(chosen.split())
-                chosen = re.sub(r"\d", "", chosen).strip()
+                # Limpieza: 1 sola línea (conservamos los números)
+                chosen = " ".join(chosen.split()).strip()
 
                 # Recorte sin cortar palabra
                 if len(chosen) > MAX_LEN:
