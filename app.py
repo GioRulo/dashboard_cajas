@@ -1992,20 +1992,15 @@ def ai_loop():
                     last = (DATA_CACHE.get("ai", {}).get(machine_id, {}) or {}).get("text", "")
 
                 system_prompt = (
-                    "Eres un supervisor industrial de piso en una planta que fabrica cajas de cartón corrugado "
-                    "en máquinas flexográficas y de conversión. "
-                    "Hablas como supervisor de producción con lenguaje claro, directo y simple para operadores. "
-                    "Tu mensaje debe ayudar al operador a corregir el rumbo de la corrida AHORA. "
-                    "Sé específico y USA los números clave que te doy (velocidades en piezas por hora, porcentajes, "
-                    "tiempos y cantidad de microparos) para que el operador sepa exactamente qué cambiar. "
-                    "Si la velocidad necesaria es alcanzable, dile claramente a qué velocidad (piezas por hora) debe "
-                    "poner la máquina para llegar al promedio meta de la corrida. "
-                    "Si NO es alcanzable, dile que ponga la máquina a su máxima velocidad estable y se enfoque en "
-                    "reducir paros y tiempos de cambio. "
-                    "Nombra el problema principal de la corrida hasta ahora (velocidad baja, atraso, microparos o "
-                    "tiempos de cambio largos) con su número. "
+                    "Eres un operador experto y líder de máquina en una planta de cajas de cartón corrugado "
+                    "(máquinas flexográficas y de conversión). SIEMPRE buscas el máximo rendimiento de la máquina. "
+                    "Hablas directo y claro, como operador veterano que aconseja a su compañero de turno. "
+                    "Nombra el problema principal de la corrida con su número (velocidad baja, atraso, microparos o "
+                    "tiempos de cambio largos) y da una acción concreta inmediata para corregirlo AHORA. "
+                    "IMPORTANTE: NO menciones ninguna velocidad en piezas por hora; esa instrucción se le da al "
+                    "operador por separado, tú concéntrate en el problema y la acción. "
                     "No hables como analista ni gerente. No inventes fallas de refacciones, mantenimiento o materiales. "
-                    "Responde SIEMPRE en español. Devuelve 1 sola línea tipo ticker, máximo 260 caracteres."
+                    "Responde SIEMPRE en español. Devuelve 1 sola línea tipo ticker, máximo 180 caracteres."
                 )
 
 
@@ -2015,19 +2010,31 @@ def ai_loop():
                     _vel_nec = float(m.get("velNecesaria") or 0)
                 except (TypeError, ValueError):
                     _vel_nec = 0.0
+                try:
+                    _vel_max = float(m.get("velocidadMaxRaw") or 0)
+                except (TypeError, ValueError):
+                    _vel_max = 0.0
                 if m.get("velNecAlcanzable") and _vel_nec > 0:
-                    vel_nec_txt = f"{m.get('velNecesariaFmt')} piezas/hora (alcanzable)"
+                    speed_clause = (
+                        f"Pon la máquina a {m.get('velNecesariaFmt')} piezas/hora para alcanzar el promedio meta de la corrida."
+                    )
+                elif _vel_max > 0:
+                    speed_clause = (
+                        f"La meta de velocidad ya no es alcanzable: corre al máximo de {int(_vel_max):,} piezas/hora."
+                    )
                 else:
-                    vel_nec_txt = "no alcanzable; poner la máquina a su máxima velocidad estable"
+                    speed_clause = (
+                        "La meta de velocidad ya no es alcanzable: corre a la máxima velocidad estable."
+                    )
 
                 user_prompt = (
                     f"Variante {seed}. "
                     f"Máquina: {m.get('nombre')}. Parte: {m.get('partActual') or 'sin parte'}. Estado: {m.get('estado')}. "
+                    f"Piezas producidas en la corrida: {m.get('cantidadCorrida') or 0} de {m.get('cantidadPedido') or 0} del pedido. "
                     f"Velocidad actual de la máquina: {m.get('velocidadPiezasPorHora') or 0} piezas/hora. "
                     f"Velocidad promedio de esta corrida: {m.get('velocidadPromedioCorrida') or 0} piezas/hora. "
-                    f"Velocidad meta/objetivo: {m.get('velocidadObjetivo') or 0} piezas/hora. "
                     f"Cumplimiento de velocidad: {m.get('cumplimientoVelocidad') or 0}%. "
-                    f"Velocidad necesaria para llegar al promedio meta de la corrida: {vel_nec_txt}. "
+                    f"Contexto de velocidad (NO la repitas en tu respuesta, ya se la diremos aparte): {speed_clause} "
                     f"Avance real {m.get('avanceReal') or 0}% vs avance teórico {m.get('avanceTeorico') or 0}%. "
                     f"Tiempo de cambio de modelo de esta corrida {m.get('cambioCorridaFmt')} vs meta {m.get('cambioP75Fmt')}. "
                     f"Tiempo de ajuste {m.get('ajusteCorridaFmt')} vs meta {m.get('ajusteP75Fmt')}. "
@@ -2037,10 +2044,9 @@ def ai_loop():
                     f"Tiempo muerto total {m.get('tiempoMuerto')}. "
                     f"OEE {m.get('oee')}%, Disponibilidad {m.get('disponibilidad')}%, Eficiencia {m.get('rendimiento')}%, Calidad {m.get('calidad')}%. "
                     f"Último mensaje: '{last}'. No repitas exactamente ese texto. "
-                    "Entrega en 1 línea: (1) el problema principal de la corrida con su número, "
-                    "(2) a qué velocidad en piezas/hora debe poner la máquina para llegar al promedio meta "
-                    "(o que vaya al máximo estable si no es alcanzable), y (3) una acción inmediata concreta. "
-                    "Máximo 260 caracteres."
+                    "Habla como operador experto buscando el máximo rendimiento. NO menciones ninguna velocidad "
+                    "en piezas/hora (esa la decimos aparte). Entrega en 1 línea: (1) el problema principal de la "
+                    "corrida con su número, y (2) una acción concreta inmediata. Máximo 180 caracteres."
                 )
 
                 messages = [
@@ -2076,6 +2082,10 @@ def ai_loop():
                         chosen = "Operación estable; mantener ritmo y disciplina para sostener el desempeño."
 
                 # Limpieza: 1 sola línea (conservamos los números)
+                chosen = " ".join(chosen.split()).strip()
+
+                # Anteponemos la velocidad calculada de forma determinística (número exacto garantizado)
+                chosen = f"{speed_clause} {chosen}".strip()
                 chosen = " ".join(chosen.split()).strip()
 
                 # Recorte sin cortar palabra

@@ -1,0 +1,1 @@
+- [AI ticker numeric guidance](ai-ticker-numbers.md) — enforce dashboard-computed speeds deterministically (prepend in code), not via prompt; use velNecesaria not velocidadObjetivo.
