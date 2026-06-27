@@ -3,9 +3,12 @@ body {
   color: #F5A623;
   font-family: 'Arial Black', sans-serif;
   margin: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
   padding-bottom: 85px;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
 }
 
 h1 {
@@ -21,6 +24,7 @@ h1 {
   justify-content: space-between;
   gap: 12px;
   margin: 8px 1vw;
+  flex: 0 0 auto;
 }
 
 .line-label {
@@ -482,16 +486,21 @@ h1 {
 }
 
 .main-container {
-  padding: 0 1vw 1.5vw;
+  padding: 0 1vw 0.8vw;
   display: flex;
   flex-direction: column;
   gap: 0.8vw;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .kpi-grid-large {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 0.8vw;
+  flex: 0 0 auto;
 }
 
 .kpi-card-large {
@@ -503,7 +512,7 @@ h1 {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 150px;
+  min-height: 0;
 }
 
 .kpi-title-large {
@@ -608,6 +617,8 @@ h1 {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 0.8vw;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .panel-large {
@@ -617,7 +628,7 @@ h1 {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  min-height: 250px;
+  min-height: 0;
   transition: border-color 0.6s ease, box-shadow 0.6s ease;
 }
 
@@ -1171,7 +1182,9 @@ h1 {
    RESPONSIVE — Tablet  (≤ 900px)
 ══════════════════════════════════════ */
 @media (max-width: 900px) {
-  body { overflow-y: auto; }
+  body { overflow: visible; overflow-x: hidden; height: auto; display: block; }
+  .main-container { flex: none; min-height: 0; overflow: visible; }
+  .main-grid-4col { flex: none; }
 
   .title-row { flex-wrap: wrap; gap: 8px; margin: 6px 10px; }
   .line-label { font-size: 4.5vw; }
