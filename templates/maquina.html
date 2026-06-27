@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ machine.nombre }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260627a">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260627b">
 </head>
 <body>
 
@@ -18,7 +18,13 @@
 </div>
 
 <div class="title-row">
-  <span class="line-label">{{ machine.nombre }}</span>
+  <div class="title-id">
+    <span class="line-label">{{ machine.nombre }}</span>
+    <div class="header-prod">
+      <span class="hp-row"><span class="hp-label">Parte</span><span class="hp-value" id="partActual">--</span></span>
+      <span class="hp-row"><span class="hp-label">Piezas</span><span class="hp-value" id="cantidad">0/0</span></span>
+    </div>
+  </div>
   <span class="sys-dot" id="sysDot"></span>
   <span id="sysTime" style="color:#fff;font-size:0.95rem;font-family:monospace;margin-left:8px;"></span>
   <div id="estado" class="estado">--</div>
@@ -94,27 +100,6 @@
           <span class="ca-actual" id="cambioAjusteActual">--</span>
           <span class="ca-sep">/ P75:</span>
           <span class="ca-p75 golden" id="cambioAjusteP75">--</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel-large">
-      <div class="panel-title">PRODUCCIÓN</div>
-      <div class="panel-content">
-        <div class="big-metric">
-          <div class="metric-value" id="partActual">--</div>
-          <div class="metric-label">Parte actual</div>
-        </div>
-        <div class="separator"></div>
-        <div class="info-items">
-          <div class="info-item">
-            <span class="info-label">Piezas producidas</span>
-            <span class="info-value" id="cantidad">0/0</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Tiempo muerto</span>
-            <span class="info-value" id="tiempoMuerto">00:00:00</span>
-          </div>
         </div>
       </div>
     </section>
@@ -241,7 +226,7 @@
 <script>
   const machineId = {{ machine.id | tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260627a"></script>
+<script src="{{ url_for('static', filename='js/maquina.js') }}?v=20260627b"></script>
 
 </body>
 </html>

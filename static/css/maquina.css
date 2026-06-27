@@ -27,6 +27,38 @@ h1 {
   flex: 0 0 auto;
 }
 
+.title-id {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3vw;
+}
+
+.header-prod {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4vw 1.4vw;
+}
+
+.hp-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5vw;
+}
+
+.hp-label {
+  font-size: 0.85vw;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #F5A623;
+}
+
+.hp-value {
+  font-size: 1.2vw;
+  font-weight: 900;
+  color: #ffffff;
+}
+
 .line-label {
   font-size: 1.8vw;
   font-weight: 900;
@@ -615,7 +647,7 @@ h1 {
 
 .main-grid-4col {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.8vw;
   flex: 1 1 auto;
   min-height: 0;
