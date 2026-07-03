@@ -2000,15 +2000,15 @@ def ai_loop():
                     last = (DATA_CACHE.get("ai", {}).get(machine_id, {}) or {}).get("text", "")
 
                 system_prompt = (
-                    "Eres un operador experto y líder de máquina en una planta de cajas de cartón corrugado "
-                    "(máquinas flexográficas y de conversión). SIEMPRE buscas el máximo rendimiento de la máquina. "
-                    "Hablas directo y claro, como operador veterano que aconseja a su compañero de turno. "
-                    "Nombra el problema principal de la corrida con su número (velocidad baja, atraso, microparos o "
-                    "tiempos de cambio largos) y da una acción concreta inmediata para corregirlo AHORA. "
-                    "IMPORTANTE: NO menciones ninguna velocidad en piezas por hora; esa instrucción se le da al "
-                    "operador por separado, tú concéntrate en el problema y la acción. "
-                    "No hables como analista ni gerente. No inventes fallas de refacciones, mantenimiento o materiales. "
-                    "Responde SIEMPRE en español. Devuelve 1 sola línea tipo ticker, máximo 180 caracteres."
+                    "Eres un analista de datos de producción en una planta de cajas de cartón corrugado. "
+                    "Tu único trabajo es leer los números de la corrida actual y decirle al operador si las métricas "
+                    "clave van bien o mal, comparando el valor real contra la meta o benchmark. "
+                    "REGLAS ESTRICTAS: "
+                    "1) Solo habla de números que te den; no inventes problemas ni causas. "
+                    "2) No des recomendaciones de operación ('verifica', 'ajusta', 'llama a', 'evita', etc.). "
+                    "3) Usa comparaciones simples: actual vs meta, arriba/abajo, adelantado/atrasado, con porcentaje o diferencia. "
+                    "4) NO menciones velocidad en piezas/hora (esa se muestra aparte). "
+                    "5) Español. 1 sola línea tipo ticker, máximo 180 caracteres."
                 )
 
 
@@ -2037,24 +2037,22 @@ def ai_loop():
 
                 user_prompt = (
                     f"Variante {seed}. "
-                    f"Máquina: {m.get('nombre')}. Parte: {m.get('partActual') or 'sin parte'}. Estado: {m.get('estado')}. "
-                    f"Piezas producidas en la corrida: {m.get('cantidadCorrida') or 0} de {m.get('cantidadPedido') or 0} del pedido. "
-                    f"Velocidad actual de la máquina: {m.get('velocidadPiezasPorHora') or 0} piezas/hora. "
-                    f"Velocidad promedio de esta corrida: {m.get('velocidadPromedioCorrida') or 0} piezas/hora. "
-                    f"Cumplimiento de velocidad: {m.get('cumplimientoVelocidad') or 0}%. "
-                    f"Contexto de velocidad (NO la repitas en tu respuesta, ya se la diremos aparte): {speed_clause} "
-                    f"Avance real {m.get('avanceReal') or 0}% vs avance teórico {m.get('avanceTeorico') or 0}%. "
-                    f"Tiempo de cambio de modelo de esta corrida {m.get('cambioCorridaFmt')} vs meta {m.get('cambioP75Fmt')}. "
-                    f"Tiempo de ajuste {m.get('ajusteCorridaFmt')} vs meta {m.get('ajusteP75Fmt')}. "
-                    f"Microparos {m.get('microparosActual', 0)} vs meta {m.get('microparosP75', 0)}, "
-                    f"tiempo perdido por microparos {m.get('tiempoMicroparosActual')} vs meta {m.get('tiempoMicroparosBenchmark')}. "
-                    f"Paros por hora {m.get('parosPorHoraActual') or 0} vs meta {m.get('parosPorHoraP75') or 0}. "
-                    f"Tiempo muerto total {m.get('tiempoMuerto')}. "
-                    f"OEE {m.get('oee')}%, Disponibilidad {m.get('disponibilidad')}%, Eficiencia {m.get('rendimiento')}%, Calidad {m.get('calidad')}%. "
-                    f"Último mensaje: '{last}'. No repitas exactamente ese texto. "
-                    "Habla como operador experto buscando el máximo rendimiento. NO menciones ninguna velocidad "
-                    "en piezas/hora (esa la decimos aparte). Entrega en 1 línea: (1) el problema principal de la "
-                    "corrida con su número, y (2) una acción concreta inmediata. Máximo 180 caracteres."
+                    f"Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
+                    f"Piezas corrida: {m.get('cantidadCorrida') or 0} de {m.get('cantidadPedido') or 0}. "
+                    f"Cumplimiento velocidad: {m.get('cumplimientoVelocidad') or 0}%. "
+                    f"Avance real {m.get('avanceReal') or 0}% vs teórico {m.get('avanceTeorico') or 0}%. "
+                    f"Cambio de modelo: {m.get('cambioCorridaFmt')} vs meta {m.get('cambioP75Fmt')}. "
+                    f"Ajuste: {m.get('ajusteCorridaFmt')} vs meta {m.get('ajusteP75Fmt')}. "
+                    f"Microparos: {m.get('microparosActual', 0)} vs meta {m.get('microparosP75', 0)} "
+                    f"(tiempo perdido: {m.get('tiempoMicroparosActual')} vs meta {m.get('tiempoMicroparosBenchmark')}). "
+                    f"Paros/hora: {m.get('parosPorHoraActual') or 0} vs meta {m.get('parosPorHoraP75') or 0}. "
+                    f"Tiempo muerto total: {m.get('tiempoMuerto')}. "
+                    f"OEE: {m.get('oee')}% | Disponibilidad: {m.get('disponibilidad')}% | "
+                    f"Eficiencia: {m.get('rendimiento')}% | Calidad: {m.get('calidad')}%. "
+                    f"Último mensaje mostrado: '{last}'. No lo repitas. "
+                    "Con esos números, escribe 1 línea tipo ticker que compare los valores reales vs sus metas "
+                    "e indique si las métricas más importantes van bien o mal. "
+                    "Solo tendencias numéricas. Sin recomendaciones operativas. Máximo 180 caracteres."
                 )
 
                 messages = [
@@ -2078,16 +2076,29 @@ def ai_loop():
 
                 # --- Fallback local SOLO si realmente vino vacío ---
                 if not chosen:
+                    _oee   = m.get("oee") or "?"
+                    _disp  = m.get("disponibilidad") or "?"
+                    _rend  = m.get("rendimiento") or "?"
+                    _av_r  = m.get("avanceReal") or 0
+                    _av_t  = m.get("avanceTeorico") or 0
+                    _cum   = m.get("cumplimientoVelocidad") or 0
+                    _mp_a  = m.get("microparosActual") or 0
+                    _mp_m  = m.get("microparosP75") or 0
                     if tm_b == "alto":
-                        chosen = "Tiempo muerto alto; retomar flujo y evitar pausas para estabilizar la operación."
+                        chosen = (f"Tiempo muerto elevado. OEE {_oee}% | Disponibilidad {_disp}% | "
+                                  f"Avance {_av_r}% vs teórico {_av_t}%.")
                     elif avance_rel == "atrasado":
-                        chosen = "Avance atrasado; ajustar ritmo y mantener continuidad para acercarse al plan."
+                        chosen = (f"Avance {_av_r}% vs teórico {_av_t}% — retrasado. "
+                                  f"Cumplimiento velocidad {_cum}% | OEE {_oee}%.")
                     elif cal_b == "bajo":
-                        chosen = "Calidad en riesgo; reforzar verificación y mantener el proceso estable."
+                        chosen = (f"Calidad bajo meta. OEE {_oee}% | Eficiencia {_rend}% | "
+                                  f"Microparos {_mp_a} vs meta {_mp_m}.")
                     elif rend_b == "bajo":
-                        chosen = "Ritmo bajo; sostener velocidad y evitar microparos para mejorar el desempeño."
+                        chosen = (f"Eficiencia {_rend}% bajo meta. Cumplimiento velocidad {_cum}% | "
+                                  f"Microparos {_mp_a} vs meta {_mp_m}.")
                     else:
-                        chosen = "Operación estable; mantener ritmo y disciplina para sostener el desempeño."
+                        chosen = (f"OEE {_oee}% | Disponibilidad {_disp}% | Eficiencia {_rend}% | "
+                                  f"Avance {_av_r}% vs teórico {_av_t}%.")
 
                 # Limpieza: 1 sola línea (conservamos los números)
                 chosen = " ".join(chosen.split()).strip()
