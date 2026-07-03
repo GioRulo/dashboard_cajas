@@ -871,8 +871,6 @@ h1 {
   justify-content: flex-start;
   padding: 0.4vw 1vw 0.3vw;
   gap: 0;
-  max-height: 110px;
-  overflow: hidden;
 }
 .setup-total-delta-row {
   text-align: center;
@@ -907,10 +905,16 @@ h1 {
 .setup-col:first-child { padding-left: 0; }
 .setup-col:last-child  { padding-right: 0; }
 
-/* Dentro de columna: setup-bars NO crece, solo ocupa su contenido */
+/* Dentro de columna: setup-bars y setup-delta NO usan flex-basis como altura */
 .setup-col .setup-bars {
   flex: none;
   width: 100%;
+}
+
+.setup-col .setup-delta {
+  flex: none;      /* anula el flex: 0 0 14vw que era ancho en layout horizontal */
+  width: 100%;
+  text-align: right;
 }
 
 .setup-col-label {
