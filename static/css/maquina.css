@@ -864,6 +864,16 @@ h1 {
   transition: border-color 0.6s ease, box-shadow 0.6s ease;
   flex: 0 0 auto;
 }
+
+/* Override panel-content flex:1 (panelSetup is display:block so children aren't flex items) */
+.panel-setup .panel-content {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  padding: 0.4vw 1vw 0.3vw;
+  gap: 0;
+  max-height: 110px;
+  overflow: hidden;
+}
 .setup-total-delta-row {
   text-align: center;
   padding: 0.2vw 0 0.1vw;
@@ -873,7 +883,52 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 0;
-  padding: 0.6vw 1vw;
+  padding: 0.4vw 1vw 0.3vw;
+  flex: 0 0 auto;
+}
+
+/* Dos columnas lado a lado */
+.setup-two-col {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+}
+
+/* Cada columna: label arriba, barras y delta abajo en columna */
+.setup-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1vw;
+  padding: 0.2vw 0.8vw;
+  min-width: 0;
+}
+
+.setup-col:first-child { padding-left: 0; }
+.setup-col:last-child  { padding-right: 0; }
+
+/* Dentro de columna: setup-bars NO crece, solo ocupa su contenido */
+.setup-col .setup-bars {
+  flex: none;
+  width: 100%;
+}
+
+.setup-col-label {
+  font-size: 0.78vw;
+  font-weight: 700;
+  color: rgba(245,166,35,0.9);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  margin-bottom: 0.1vw;
+  white-space: nowrap;
+}
+
+.setup-col-divider {
+  width: 1px;
+  background: rgba(245,166,35,0.2);
+  margin: 0;
+  flex: 0 0 1px;
+  align-self: stretch;
 }
 
 .setup-row {
@@ -889,7 +944,7 @@ h1 {
   color: rgba(245,166,35,0.85);
   text-transform: uppercase;
   letter-spacing: 0.07em;
-  flex: 0 0 10vw;
+  flex: 0 0 8vw;
   white-space: nowrap;
 }
 

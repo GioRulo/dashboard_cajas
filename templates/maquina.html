@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ machine.nombre }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260703a">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/maquina.css') }}?v=20260703b">
 </head>
 <body>
 
@@ -160,52 +160,56 @@
     <div class="panel-title">TIEMPOS DE SETUP – CORRIDA ACTUAL vs P75 (<span id="setupMuestras">?</span> corridas)</div>
     <div class="panel-content setup-content">
 
-      <div class="setup-row" id="setupRowCambio">
-        <span class="setup-label">Cambio de Modelo</span>
-        <div class="setup-bars">
-          <div class="setup-bar-group">
-            <span class="setup-bar-tag">Actual</span>
-            <div class="setup-bar-track">
-              <div class="setup-bar-fill setup-actual" id="cambioActualFill"></div>
+      <div class="setup-two-col">
+
+        <div class="setup-col" id="setupRowCambio">
+          <span class="setup-col-label">Cambio de Modelo</span>
+          <div class="setup-bars">
+            <div class="setup-bar-group">
+              <span class="setup-bar-tag">Actual</span>
+              <div class="setup-bar-track">
+                <div class="setup-bar-fill setup-actual" id="cambioActualFill"></div>
+              </div>
+              <span class="setup-bar-time" id="cambioActualTime">--</span>
             </div>
-            <span class="setup-bar-time" id="cambioActualTime">--</span>
-          </div>
-          <div class="setup-bar-group">
-            <span class="setup-bar-tag setup-p75-tag">P75</span>
-            <div class="setup-bar-track">
-              <div class="setup-bar-fill setup-p75" id="cambioP75Fill"></div>
+            <div class="setup-bar-group">
+              <span class="setup-bar-tag setup-p75-tag">P75</span>
+              <div class="setup-bar-track">
+                <div class="setup-bar-fill setup-p75" id="cambioP75Fill"></div>
+              </div>
+              <span class="setup-bar-time golden" id="cambioP75Time">--</span>
             </div>
-            <span class="setup-bar-time golden" id="cambioP75Time">--</span>
           </div>
+          <div class="setup-delta" id="cambioDelta"></div>
         </div>
-        <div class="setup-delta" id="cambioDelta"></div>
+
+        <div class="setup-col-divider"></div>
+
+        <div class="setup-col" id="setupRowAjuste">
+          <span class="setup-col-label">Ajuste</span>
+          <div class="setup-bars">
+            <div class="setup-bar-group">
+              <span class="setup-bar-tag">Actual</span>
+              <div class="setup-bar-track">
+                <div class="setup-bar-fill setup-actual" id="ajusteActualFill"></div>
+              </div>
+              <span class="setup-bar-time" id="ajusteActualTime">--</span>
+            </div>
+            <div class="setup-bar-group">
+              <span class="setup-bar-tag setup-p75-tag">P75</span>
+              <div class="setup-bar-track">
+                <div class="setup-bar-fill setup-p75" id="ajusteP75Fill"></div>
+              </div>
+              <span class="setup-bar-time golden" id="ajusteP75Time">--</span>
+            </div>
+          </div>
+          <div class="setup-delta" id="ajusteDelta"></div>
+        </div>
+
       </div>
 
       <div class="setup-total-delta-row">
         <span id="setupTotalDelta" class="delta-status"></span>
-      </div>
-
-      <div class="setup-divider"></div>
-
-      <div class="setup-row" id="setupRowAjuste">
-        <span class="setup-label">Ajuste</span>
-        <div class="setup-bars">
-          <div class="setup-bar-group">
-            <span class="setup-bar-tag">Actual</span>
-            <div class="setup-bar-track">
-              <div class="setup-bar-fill setup-actual" id="ajusteActualFill"></div>
-            </div>
-            <span class="setup-bar-time" id="ajusteActualTime">--</span>
-          </div>
-          <div class="setup-bar-group">
-            <span class="setup-bar-tag setup-p75-tag">P75</span>
-            <div class="setup-bar-track">
-              <div class="setup-bar-fill setup-p75" id="ajusteP75Fill"></div>
-            </div>
-            <span class="setup-bar-time golden" id="ajusteP75Time">--</span>
-          </div>
-        </div>
-        <div class="setup-delta" id="ajusteDelta"></div>
       </div>
 
     </div>
