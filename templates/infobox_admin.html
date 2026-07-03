@@ -8,34 +8,64 @@
 </head>
 <body>
   <header class="top">
-    <div class="title">InfoBox Admin · Ticker</div>
+    <div class="title">InfoBox Admin</div>
     <div class="hint">
-      Cambios se guardan en <b>data/ticker.csv</b> (con backup automático)
-      &nbsp;·&nbsp;
       <a href="/infobox/admin/logout" style="color:#ff3b3b;text-decoration:none;font-weight:900;">Salir</a>
     </div>
   </header>
 
+  <div class="tab-bar">
+    <button class="tab-btn active" data-tab="Ticker">📢 Anuncios</button>
+    <button class="tab-btn" data-tab="Media">🖼 Medios por Máquina</button>
+  </div>
+
   <main class="wrap">
-    <div class="toolbar">
-      <button id="btnAdd">+ Agregar</button>
-      <button id="btnSave" class="primary">Guardar</button>
-      <button id="btnReload">Recargar</button>
-      <span id="status" class="status">Listo</span>
+
+    <!-- ===== PANEL ANUNCIOS ===== -->
+    <div id="panelTicker" class="tab-panel">
+      <div class="toolbar">
+        <button id="btnAdd">+ Agregar</button>
+        <button id="btnSave" class="primary">Guardar</button>
+        <button id="btnReload">Recargar</button>
+        <span id="status" class="status">Listo</span>
+      </div>
+      <table class="tbl" id="tbl">
+        <thead>
+          <tr>
+            <th>Activo</th>
+            <th>Importancia</th>
+            <th>Duración (s)</th>
+            <th>Mensaje</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
     </div>
 
-    <table class="tbl" id="tbl">
-      <thead>
-        <tr>
-          <th>Activo</th>
-          <th>Importancia</th>
-          <th>Duración (s)</th>
-          <th>Mensaje</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody id="rows"></tbody>
-    </table>
+    <!-- ===== PANEL MEDIOS ===== -->
+    <div id="panelMedia" class="tab-panel" style="display:none">
+
+      <div class="media-header">
+        <div class="machine-tabs" id="machineTabs"></div>
+        <span id="mediaStatus" class="media-status">Listo</span>
+      </div>
+
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="fileInput"
+               accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.mov"
+               multiple style="display:none">
+        <div class="upload-hint" id="uploadHint">
+          <span>Arrastra imágenes o videos aquí, o</span>
+          <button class="upload-pick-btn" id="btnPick">Seleccionar archivos</button>
+        </div>
+        <div class="upload-progress" id="uploadProgress" style="display:none"></div>
+      </div>
+
+      <div class="media-grid" id="mediaGrid"></div>
+
+    </div>
+
   </main>
 
   <script src="{{ url_for('static', filename='js/infobox_admin.js') }}"></script>

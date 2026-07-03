@@ -6,6 +6,8 @@ import time
 from datetime import datetime, date, timedelta
 from dotenv import load_dotenv
 from services.ai_providers import chat
+from services.gcs import gcs_enabled, gcs_upload, gcs_list, gcs_delete, gcs_signed_url
+from werkzeug.utils import secure_filename
 
 
 load_dotenv(override=True)
@@ -79,7 +81,7 @@ TICKER_CSV = os.path.join(DATA_DIR, "ticker.csv")
 os.makedirs(MACHINES_MEDIA_DIR, exist_ok=True)
 os.makedirs(DATA_DIR, exist_ok=True)
 
-ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".mp4"}
+ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".mov"}
 
 
 # =========================
@@ -2354,17 +2356,25 @@ def api_machines():
 
 @app.get("/media/machines/<int:machine_id>/<path:filename>")
 def serve_machine_media(machine_id: int, filename: str):
-    folder = ensure_machine_media_folder(machine_id)
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ALLOWED_EXT:
         abort(404)
+    if gcs_enabled():
+        url = gcs_signed_url(machine_id, filename)
+        if url:
+            from flask import redirect as _redirect
+            return _redirect(url)
+        abort(404)
+    folder = ensure_machine_media_folder(machine_id)
     return send_from_directory(folder, filename)
 
 
 @app.get("/api/infobox/machine/<int:machine_id>/media")
 def infobox_machine_media(machine_id: int):
+    if gcs_enabled():
+        files = gcs_list(machine_id)
+        return jsonify({"machine_id": machine_id, "files": files})
     folder = ensure_machine_media_folder(machine_id)
-
     files = []
     for name in sorted(os.listdir(folder)):
         ext = os.path.splitext(name)[1].lower()
@@ -2372,7 +2382,7 @@ def infobox_machine_media(machine_id: int):
             files.append({
                 "name": name,
                 "url": f"/media/machines/{machine_id}/{name}",
-                "type": "video" if ext == ".mp4" else "image"
+                "type": "video" if ext in (".mp4", ".mov") else "image"
             })
     return jsonify({"machine_id": machine_id, "files": files})
 
@@ -2489,6 +2499,74 @@ def infobox_admin_save_ticker():
 
     _write_ticker_all(items)
     return jsonify({"ok": True, "items": _read_ticker_all()})
+
+
+# ----- Admin: Medios por Máquina -----
+
+@app.get("/api/infobox/admin/machine/<int:machine_id>/media")
+def admin_machine_media_list(machine_id: int):
+    if not _admin_logged_in():
+        return jsonify({"error": "No autorizado"}), 401
+    if gcs_enabled():
+        files = gcs_list(machine_id)
+        return jsonify({"machine_id": machine_id, "files": files, "gcs": True})
+    folder = ensure_machine_media_folder(machine_id)
+    files = []
+    for name in sorted(os.listdir(folder)):
+        ext = os.path.splitext(name)[1].lower()
+        if ext in ALLOWED_EXT:
+            files.append({
+                "name": name,
+                "url": f"/media/machines/{machine_id}/{name}",
+                "type": "video" if ext in (".mp4", ".mov") else "image"
+            })
+    return jsonify({"machine_id": machine_id, "files": files, "gcs": False})
+
+
+@app.post("/api/infobox/admin/machine/<int:machine_id>/media/upload")
+def admin_machine_media_upload(machine_id: int):
+    if not _admin_logged_in():
+        return jsonify({"error": "No autorizado"}), 401
+    if "file" not in request.files:
+        return jsonify({"error": "Sin archivo"}), 400
+    f = request.files["file"]
+    if not f.filename:
+        return jsonify({"error": "Nombre de archivo vacío"}), 400
+    filename = secure_filename(f.filename)
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ALLOWED_EXT:
+        return jsonify({"error": f"Tipo no permitido: {ext}"}), 400
+    data = f.read()
+    content_type = f.content_type or "application/octet-stream"
+    if gcs_enabled():
+        result = gcs_upload(machine_id, filename, data, content_type)
+        if result is None:
+            return jsonify({"error": "Error al subir a GCS"}), 500
+    else:
+        folder = ensure_machine_media_folder(machine_id)
+        dest = os.path.join(folder, filename)
+        with open(dest, "wb") as out:
+            out.write(data)
+    return jsonify({"ok": True, "filename": filename, "gcs": gcs_enabled()})
+
+
+@app.delete("/api/infobox/admin/machine/<int:machine_id>/media/<path:filename>")
+def admin_machine_media_delete(machine_id: int, filename: str):
+    if not _admin_logged_in():
+        return jsonify({"error": "No autorizado"}), 401
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ALLOWED_EXT:
+        return jsonify({"error": "Tipo no permitido"}), 400
+    if gcs_enabled():
+        ok = gcs_delete(machine_id, filename)
+        if not ok:
+            return jsonify({"error": "Error al eliminar de GCS"}), 500
+    else:
+        folder = ensure_machine_media_folder(machine_id)
+        path = os.path.join(folder, filename)
+        if os.path.exists(path):
+            os.remove(path)
+    return jsonify({"ok": True})
 
 
 # =========================

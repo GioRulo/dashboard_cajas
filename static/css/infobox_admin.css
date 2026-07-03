@@ -9,12 +9,45 @@ body{
 .top{
   padding:14px 18px;
   border-bottom:2px solid #222;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
 }
 .title{ font-size: 22px; }
-.hint{ color: rgba(255,255,255,0.7); margin-top:6px; }
+.hint{ color: rgba(255,255,255,0.7); }
+
+/* ===== TABS ===== */
+.tab-bar{
+  display:flex;
+  gap:0;
+  border-bottom:2px solid #2A2A2A;
+  padding:0 18px;
+  background:#111;
+}
+.tab-btn{
+  background:transparent;
+  border:none;
+  border-bottom:3px solid transparent;
+  border-radius:0;
+  color:rgba(255,255,255,0.45);
+  padding:13px 22px;
+  font-size:14px;
+  font-weight:900;
+  cursor:pointer;
+  transition:color .2s, border-color .2s;
+}
+.tab-btn.active{
+  color:#F5A623;
+  border-bottom-color:#F5A623;
+}
+.tab-btn:hover:not(.active){
+  color:rgba(255,255,255,0.75);
+}
 
 .wrap{ padding:16px 18px; }
+.tab-panel{ display:block; }
 
+/* ===== ANUNCIOS ===== */
 .toolbar{
   display:flex;
   gap:10px;
@@ -41,6 +74,7 @@ button.danger{
 .status{
   margin-left:auto;
   color: rgba(255,255,255,0.8);
+  font-size:13px;
 }
 .status.bad{ color:#ff2b2b; }
 
@@ -75,4 +109,156 @@ input[type="text"], input[type="number"], select{
 }
 input[type="checkbox"]{
   transform: scale(1.6);
+}
+
+/* ===== MEDIOS ===== */
+.media-header{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:14px;
+  flex-wrap:wrap;
+}
+.machine-tabs{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.machine-tab{
+  padding:8px 18px;
+  border-radius:20px;
+  border:2px solid #333;
+  background:#1E1E1E;
+  color:rgba(255,255,255,0.5);
+  font-weight:700;
+  cursor:pointer;
+  font-size:13px;
+  transition:all .2s;
+}
+.machine-tab.active{
+  border-color:#F5A623;
+  color:#F5A623;
+  background:rgba(245,166,35,0.08);
+}
+.media-status{
+  margin-left:auto;
+  font-size:13px;
+  color:rgba(255,255,255,0.6);
+}
+.media-status.bad{ color:#ff2b2b; }
+
+.storage-badge{
+  font-size:11px;
+  padding:3px 10px;
+  border-radius:8px;
+  font-weight:900;
+  white-space:nowrap;
+}
+.storage-badge.gcs{
+  background:#0b3a52;
+  color:#7ecef8;
+}
+.storage-badge.local{
+  background:#2A2A2A;
+  color:rgba(255,255,255,0.4);
+}
+
+/* Upload zone */
+.upload-zone{
+  border:2px dashed #333;
+  border-radius:14px;
+  padding:22px 18px;
+  text-align:center;
+  margin-bottom:18px;
+  color:rgba(255,255,255,0.5);
+  transition:border-color .2s, background .2s;
+}
+.upload-zone.drag-over{
+  border-color:#F5A623;
+  background:rgba(245,166,35,0.04);
+}
+.upload-hint{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  flex-wrap:wrap;
+  font-size:14px;
+}
+.upload-pick-btn{
+  border:2px solid #F5A623 !important;
+  color:#F5A623 !important;
+  background:transparent !important;
+  padding:7px 16px !important;
+  font-size:13px !important;
+  border-radius:10px !important;
+}
+.upload-progress{
+  margin-top:10px;
+  font-size:13px;
+  color:#F5A623;
+  font-weight:700;
+}
+
+/* Media grid */
+.media-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(170px,1fr));
+  gap:14px;
+}
+.media-card{
+  background:#1E1E1E;
+  border:2px solid #2A2A2A;
+  border-radius:14px;
+  overflow:hidden;
+  transition:border-color .2s;
+}
+.media-card:hover{ border-color:#F5A623; }
+.media-thumb{
+  width:100%;
+  aspect-ratio:16/9;
+  object-fit:cover;
+  display:block;
+  background:#111;
+}
+.media-thumb-video{
+  width:100%;
+  aspect-ratio:16/9;
+  background:#111;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:38px;
+  color:rgba(255,255,255,0.5);
+}
+.media-info{
+  padding:8px 10px;
+  font-size:11px;
+  color:rgba(255,255,255,0.5);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+}
+.media-info span{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.media-del{
+  background:transparent !important;
+  border:none !important;
+  border-radius:6px !important;
+  padding:3px 6px !important;
+  font-size:14px !important;
+  color:#ff5555 !important;
+  cursor:pointer;
+  flex-shrink:0;
+}
+.media-empty{
+  grid-column:1/-1;
+  text-align:center;
+  color:rgba(255,255,255,0.25);
+  padding:50px 0;
+  font-size:15px;
 }
