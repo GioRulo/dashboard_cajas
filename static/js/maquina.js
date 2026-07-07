@@ -323,6 +323,41 @@ async function loadMachineData() {
         parosPorHoraActualEl.classList.add(parosActual <= parosPorHoraBench ? "paro-val-ok" : "paro-val-mal");
       }
     }
+
+    // ── Panel border + title color: Paros/Hora ──
+    const panelParos = document.getElementById("panelParos");
+    if (panelParos) {
+      const parosActual = Number(m.parosPorHoraActual ?? 0);
+      let parosLevel;
+      if (parosPorHoraBench <= 0) {
+        parosLevel = parosActual === 0 ? "none" : "low";
+      } else {
+        const ratio = parosActual / parosPorHoraBench;
+        parosLevel = ratio <= 1 ? "high" : ratio <= 1.2 ? "medium" : "low";
+      }
+      const parosBorderColors = {
+        none:   "rgba(217,179,0,0.45)",
+        low:    "rgba(255,59,48,0.85)",
+        medium: "rgba(255,159,10,0.85)",
+        high:   "rgba(0,255,0,0.85)"
+      };
+      const parosGlowColors = {
+        none:   "transparent",
+        low:    "rgba(255,59,48,0.18)",
+        medium: "rgba(255,159,10,0.18)",
+        high:   "rgba(0,255,0,0.18)"
+      };
+      const parosTitleGradients = {
+        none:   "linear-gradient(90deg,#F5A623 0%,#FFBD4A 100%)",
+        low:    "linear-gradient(90deg,#c62828 0%,#ff3b30 100%)",
+        medium: "linear-gradient(90deg,#c07000 0%,#ffb830 100%)",
+        high:   "linear-gradient(90deg,#00b800 0%,#00FF00 100%)"
+      };
+      panelParos.style.borderColor = parosBorderColors[parosLevel];
+      panelParos.style.boxShadow   = `0 0 18px ${parosGlowColors[parosLevel]}`;
+      const parosTitle = panelParos.querySelector(".panel-title");
+      if (parosTitle) parosTitle.style.background = parosTitleGradients[parosLevel];
+    }
     if (microparosDeltaEl) {
       microparosDeltaEl.textContent = deltaMicroText;
       microparosDeltaEl.className = "delta-status";
