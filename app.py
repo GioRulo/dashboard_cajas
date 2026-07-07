@@ -66,6 +66,20 @@ app.secret_key = os.getenv("SESSION_SECRET", "infobox-secret-ipsl-2026")
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 
+@app.after_request
+def _no_cache_html_assets(resp):
+    """Evita que el navegador (incl. el iframe del preview) sirva HTML/JS/CSS
+    en caché tras un cambio. Los medios y demás recursos no se tocan."""
+    ctype = (resp.headers.get("Content-Type") or "").lower()
+    if ("text/html" in ctype
+            or "javascript" in ctype
+            or "text/css" in ctype):
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers["Expires"] = "0"
+    return resp
+
+
 # =========================
 # PATHS / DIRS
 # =========================

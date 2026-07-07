@@ -6,10 +6,20 @@ description: Non-obvious frontend/serving pitfalls for the Industrial Production
 ## Waitress does not hot-reload templates/static
 Flask runs under waitress with debug=False, so edits to `templates/` or `static/`
 are NOT picked up until the `Start application` workflow is restarted.
-**How to apply:** after editing HTML/CSS/JS, always (1) bump the cache-buster
-query param on the asset (e.g. `maquina.js?v=YYYYMMDDx` in `templates/maquina.html`),
-AND (2) restart the workflow. Also note the DB tunnel takes ~50s to reconnect on
-boot before `/api/machine/<id>` returns real data — wait before screenshotting.
+**How to apply:** after editing HTML/CSS/JS, always restart the workflow. The DB
+tunnel takes ~50s to reconnect on boot before `/api/machine/<id>` returns real
+data — wait before screenshotting.
+
+## Browser/iframe stale-cache is handled server-side (no-cache headers)
+An `after_request` handler in app.py forces `Cache-Control: no-store,...` on
+text/html, javascript and text/css responses (media untouched). Before this,
+the canvas preview iframe kept serving OLD maquina.js and users saw stale panel
+colors/values (e.g. a red-worthy panel stuck on gold) even after fixes shipped.
+**Why:** the preview iframe does not auto-reload and aggressively cached assets;
+cache-buster query bumps alone were unreliable.
+**How to apply:** trust the fresh render (a screenshot loads uncached). If a user
+reports stale UI, they may just need a hard refresh — the server no longer serves
+cacheable HTML/JS/CSS, so you rarely need cache-buster bumps anymore.
 
 ## flex-basis is interpreted as HEIGHT in a column flex container
 `flex: 0 0 14vw` on a child inside a `flex-direction: column` parent sets its
