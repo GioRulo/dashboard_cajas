@@ -2001,39 +2001,21 @@ def ai_loop():
 
                 system_prompt = (
                     "Eres un analista de datos de producción en una planta de cajas de cartón corrugado. "
-                    "Tu único trabajo es leer los números de la corrida actual y decirle al operador si las métricas "
-                    "clave van bien o mal, comparando el valor real contra la meta o benchmark. "
+                    "Tu único trabajo es leer los números de la corrida actual y comentar cómo van las métricas "
+                    "clave: comparar el valor real contra la meta o benchmark e indicar la tendencia (mejor/peor, "
+                    "arriba/abajo, adelantado/atrasado). "
                     "REGLAS ESTRICTAS: "
-                    "1) Solo habla de números que te den; no inventes problemas ni causas. "
-                    "2) No des recomendaciones de operación ('verifica', 'ajusta', 'llama a', 'evita', etc.). "
-                    "3) Usa comparaciones simples: actual vs meta, arriba/abajo, adelantado/atrasado, con porcentaje o diferencia. "
+                    "1) Solo habla de los números que te den; no inventes problemas, causas ni datos que no aparezcan. "
+                    "2) PROHIBIDO dar recomendaciones de operación o instrucciones físicas sobre la máquina "
+                    "('pon la máquina a', 'corre a', 'sube/baja la velocidad', 'verifica', 'ajusta', 'llama a', 'revisa', 'evita', etc.). "
+                    "3) Tus 'recomendaciones' son solo sobre los números: en qué métrica enfocarse por estar lejos de su meta, "
+                    "expresado como comparación numérica (actual vs meta, %, o diferencia). "
                     "4) NO menciones velocidad en piezas/hora (esa se muestra aparte). "
                     "5) Español. 1 sola línea tipo ticker, máximo 180 caracteres."
                 )
 
 
                 seed = random.randint(1, 9999)
-
-                try:
-                    _vel_nec = float(m.get("velNecesaria") or 0)
-                except (TypeError, ValueError):
-                    _vel_nec = 0.0
-                try:
-                    _vel_max = float(m.get("velocidadMaxRaw") or 0)
-                except (TypeError, ValueError):
-                    _vel_max = 0.0
-                if m.get("velNecAlcanzable") and _vel_nec > 0:
-                    speed_clause = (
-                        f"Pon la máquina a {m.get('velNecesariaFmt')} piezas/hora para alcanzar el promedio meta de la corrida."
-                    )
-                elif _vel_max > 0:
-                    speed_clause = (
-                        f"La meta de velocidad ya no es alcanzable: corre al máximo de {int(_vel_max):,} piezas/hora."
-                    )
-                else:
-                    speed_clause = (
-                        "La meta de velocidad ya no es alcanzable: corre a la máxima velocidad estable."
-                    )
 
                 user_prompt = (
                     f"Variante {seed}. "
@@ -2050,9 +2032,10 @@ def ai_loop():
                     f"OEE: {m.get('oee')}% | Disponibilidad: {m.get('disponibilidad')}% | "
                     f"Eficiencia: {m.get('rendimiento')}% | Calidad: {m.get('calidad')}%. "
                     f"Último mensaje mostrado: '{last}'. No lo repitas. "
-                    "Con esos números, escribe 1 línea tipo ticker que compare los valores reales vs sus metas "
-                    "e indique si las métricas más importantes van bien o mal. "
-                    "Solo tendencias numéricas. Sin recomendaciones operativas. Máximo 180 caracteres."
+                    "Con esos números, escribe 1 línea tipo ticker que compare los valores reales vs sus metas, "
+                    "indique la tendencia (mejor/peor, arriba/abajo) y señale en qué métrica enfocarse por estar "
+                    "más lejos de su meta. "
+                    "Solo análisis numérico. NADA de instrucciones de operación sobre la máquina. Máximo 180 caracteres."
                 )
 
                 messages = [
@@ -2101,10 +2084,6 @@ def ai_loop():
                                   f"Avance {_av_r}% vs teórico {_av_t}%.")
 
                 # Limpieza: 1 sola línea (conservamos los números)
-                chosen = " ".join(chosen.split()).strip()
-
-                # Anteponemos la velocidad calculada de forma determinística (número exacto garantizado)
-                chosen = f"{speed_clause} {chosen}".strip()
                 chosen = " ".join(chosen.split()).strip()
 
                 # Recorte sin cortar palabra
