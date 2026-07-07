@@ -1167,6 +1167,11 @@ def fetch_part_p75_for_machine(machine_id: int):
         vel_netas, cambio_ajustes, seg_cambios, seg_ajustes = [], [], [], []
         paros_list, seg_tm_prods, paros_por_hora_list = [], [], []
 
+        # Paros/hora de la corrida ANTERIOR (la corrida completada más reciente,
+        # es decir la del idCorrida más alto entre las 10 del histórico).
+        prev_corrida_id    = -1
+        paros_hora_anterior = 0.0
+
         for r in rows:
             seg_elapsed = int(r.get("seg_elapsed") or 0)
             fab = float(r.get("cantidadFabricado") or 0)
@@ -1175,6 +1180,7 @@ def fetch_part_p75_for_machine(machine_id: int):
             seg_a  = int(r.get("seg_ajuste") or 0)
             np_ = int(r.get("num_paros_prod") or 0)
             seg_tp = int(r.get("seg_tm_prod") or 0)
+            id_corrida = int(r.get("idCorrida") or 0)
 
             seg_neto = seg_elapsed - seg_ca
             if seg_neto > 60 and fab > 0:
@@ -1187,7 +1193,11 @@ def fetch_part_p75_for_machine(machine_id: int):
             seg_tm_prods.append(seg_tp)
 
             if seg_elapsed > 60:
-                paros_por_hora_list.append(np_ * 3600.0 / seg_elapsed)
+                pph = np_ * 3600.0 / seg_elapsed
+                paros_por_hora_list.append(pph)
+                if id_corrida > prev_corrida_id:
+                    prev_corrida_id     = id_corrida
+                    paros_hora_anterior = round(pph, 2)
 
         vel_neta_p75       = int(round(_percentile(vel_netas,         0.75))) if vel_netas else 0
         cambio_ajuste_p75  = int(round(_percentile(cambio_ajustes,    0.75))) if cambio_ajustes else 0
@@ -1207,6 +1217,7 @@ def fetch_part_p75_for_machine(machine_id: int):
             "microparosP75":      microparos_p75,
             "segTmProdP75":       seg_tm_prod_p75,
             "parosPorHoraP75":    paros_hora_p75,
+            "parosPorHoraAnterior": paros_hora_anterior,
         }
     finally:
         conn.close()
@@ -1479,6 +1490,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
     microparos_p75        = int(p75.get("microparosP75")        or 0)
     seg_tm_prod_p75       = int(p75.get("segTmProdP75")         or 0)
     paros_por_hora_p75    = float(p75.get("parosPorHoraP75")    or 0.0)
+    paros_por_hora_anterior = float(p75.get("parosPorHoraAnterior") or 0.0)
     muestras_p75          = int(p75.get("muestrasP75")          or 0)
 
     # Cumplimiento neto: velocidad neta actual vs P75 neta histórica
@@ -1642,6 +1654,8 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
 
         "parosPorHoraActual": paros_por_hora_actual,
         "parosPorHoraBenchmark": paros_por_hora_benchmark,
+        "parosPorHoraAnterior": paros_por_hora_anterior,
+        "parosPorHoraDelta": round(paros_por_hora_actual - paros_por_hora_anterior, 2),
 
         "tiempoMicroparosActualSeg": tiempo_microparos_actual_seg,
         "tiempoMicroparosActual": seconds_to_hhmmss(tiempo_microparos_actual_seg),
@@ -2000,42 +2014,39 @@ def ai_loop():
                     last = (DATA_CACHE.get("ai", {}).get(machine_id, {}) or {}).get("text", "")
 
                 system_prompt = (
-                    "Eres un analista de datos de producción en una planta de cajas de cartón corrugado. "
-                    "Tu único trabajo es leer los números de la corrida actual y comentar cómo van las métricas "
-                    "clave: comparar el valor real contra la meta o benchmark e indicar la tendencia (mejor/peor, "
-                    "arriba/abajo, adelantado/atrasado). "
-                    "REGLAS ESTRICTAS: "
-                    "1) Solo habla de los números que te den; no inventes problemas, causas ni datos que no aparezcan. "
-                    "2) PROHIBIDO dar recomendaciones de operación o instrucciones físicas sobre la máquina "
-                    "('pon la máquina a', 'corre a', 'sube/baja la velocidad', 'verifica', 'ajusta', 'llama a', 'revisa', 'evita', etc.). "
-                    "3) Tus 'recomendaciones' son solo sobre los números: en qué métrica enfocarse por estar lejos de su meta, "
-                    "expresado como comparación numérica (actual vs meta, %, o diferencia). "
-                    "4) NO menciones velocidad en piezas/hora (esa se muestra aparte). "
-                    "5) Español. 1 sola línea tipo ticker, máximo 180 caracteres."
+                    "Eres el supervisor de producción IA de una planta de cajas de cartón corrugado. "
+                    "Hablas DIRECTO al operador con recomendaciones concretas y accionables. "
+                    "Tu mensaje SIEMPRE cubre 2 puntos, en este orden: "
+                    "1) VELOCIDAD: recomiéndale al operador a qué velocidad (en piezas/hora) debe correr la máquina "
+                    "para alcanzar la velocidad objetivo. Usa EXACTAMENTE la 'velocidad requerida' que te doy. "
+                    "2) PAROS/HORA: compara los paros por hora de la corrida ACTUAL contra la corrida ANTERIOR, "
+                    "menciona el número de diferencia e indica claramente si MEJORA (menos paros) o EMPEORA (más paros). "
+                    "REGLAS: usa solo los números dados, no inventes datos ni causas; español; "
+                    "1 sola línea tipo ticker; máximo 220 caracteres."
                 )
-
 
                 seed = random.randint(1, 9999)
 
+                _vel_req   = m.get("velNecesariaFmt") or "--"
+                _vel_act   = m.get("velNetaCorridaFmt") or "0"
+                _vel_obj   = m.get("velNetaP75Fmt") if (m.get("velNetaP75") or 0) > 0 else m.get("velocidadObjetivo")
+                _pph_act   = m.get("parosPorHoraActual") or 0
+                _pph_ant   = m.get("parosPorHoraAnterior") or 0
+                _pph_delta = m.get("parosPorHoraDelta") or 0
+                _tend      = "MEJORA" if _pph_delta < 0 else ("EMPEORA" if _pph_delta > 0 else "IGUAL")
+
                 user_prompt = (
-                    f"Variante {seed}. "
-                    f"Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
-                    f"Piezas corrida: {m.get('cantidadCorrida') or 0} de {m.get('cantidadPedido') or 0}. "
-                    f"Cumplimiento velocidad: {m.get('cumplimientoVelocidad') or 0}%. "
-                    f"Avance real {m.get('avanceReal') or 0}% vs teórico {m.get('avanceTeorico') or 0}%. "
-                    f"Cambio de modelo: {m.get('cambioCorridaFmt')} vs meta {m.get('cambioP75Fmt')}. "
-                    f"Ajuste: {m.get('ajusteCorridaFmt')} vs meta {m.get('ajusteP75Fmt')}. "
-                    f"Microparos: {m.get('microparosActual', 0)} vs meta {m.get('microparosP75', 0)} "
-                    f"(tiempo perdido: {m.get('tiempoMicroparosActual')} vs meta {m.get('tiempoMicroparosBenchmark')}). "
-                    f"Paros/hora: {m.get('parosPorHoraActual') or 0} vs meta {m.get('parosPorHoraP75') or 0}. "
-                    f"Tiempo muerto total: {m.get('tiempoMuerto')}. "
-                    f"OEE: {m.get('oee')}% | Disponibilidad: {m.get('disponibilidad')}% | "
-                    f"Eficiencia: {m.get('rendimiento')}% | Calidad: {m.get('calidad')}%. "
+                    f"Variante {seed}. Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
+                    f"VELOCIDAD — actual neta: {_vel_act} pzas/hr; objetivo: {_vel_obj} pzas/hr; "
+                    f"velocidad requerida para alcanzar el objetivo: {_vel_req} pzas/hr. "
+                    f"PAROS/HORA — corrida actual: {_pph_act}; corrida anterior: {_pph_ant}; "
+                    f"diferencia: {_pph_delta} ({_tend}; menos paros/hora = mejora). "
                     f"Último mensaje mostrado: '{last}'. No lo repitas. "
-                    "Con esos números, escribe 1 línea tipo ticker que compare los valores reales vs sus metas, "
-                    "indique la tendencia (mejor/peor, arriba/abajo) y señale en qué métrica enfocarse por estar "
-                    "más lejos de su meta. "
-                    "Solo análisis numérico. NADA de instrucciones de operación sobre la máquina. Máximo 180 caracteres."
+                    "Escribe 1 línea tipo ticker para el operador: primero recomiéndale correr la máquina a la "
+                    "velocidad requerida para alcanzar el objetivo; luego compara los paros/hora de la corrida actual "
+                    "vs la anterior citando el número de diferencia y si mejora o empeora. "
+                    "Si la velocidad requerida es '--', dile que mantenga el ritmo actual porque ya cumple el objetivo. "
+                    "Si no hay corrida anterior (paros anterior = 0), omite la comparación de paros. Máximo 220 caracteres."
                 )
 
                 messages = [
@@ -2059,29 +2070,24 @@ def ai_loop():
 
                 # --- Fallback local SOLO si realmente vino vacío ---
                 if not chosen:
-                    _oee   = m.get("oee") or "?"
-                    _disp  = m.get("disponibilidad") or "?"
-                    _rend  = m.get("rendimiento") or "?"
-                    _av_r  = m.get("avanceReal") or 0
-                    _av_t  = m.get("avanceTeorico") or 0
-                    _cum   = m.get("cumplimientoVelocidad") or 0
-                    _mp_a  = m.get("microparosActual") or 0
-                    _mp_m  = m.get("microparosP75") or 0
-                    if tm_b == "alto":
-                        chosen = (f"Tiempo muerto elevado. OEE {_oee}% | Disponibilidad {_disp}% | "
-                                  f"Avance {_av_r}% vs teórico {_av_t}%.")
-                    elif avance_rel == "atrasado":
-                        chosen = (f"Avance {_av_r}% vs teórico {_av_t}% — retrasado. "
-                                  f"Cumplimiento velocidad {_cum}% | OEE {_oee}%.")
-                    elif cal_b == "bajo":
-                        chosen = (f"Calidad bajo meta. OEE {_oee}% | Eficiencia {_rend}% | "
-                                  f"Microparos {_mp_a} vs meta {_mp_m}.")
-                    elif rend_b == "bajo":
-                        chosen = (f"Eficiencia {_rend}% bajo meta. Cumplimiento velocidad {_cum}% | "
-                                  f"Microparos {_mp_a} vs meta {_mp_m}.")
+                    if _vel_req and _vel_req != "--":
+                        vel_txt = f"Corre la máquina a {_vel_req} pzas/hr para alcanzar el objetivo."
                     else:
-                        chosen = (f"OEE {_oee}% | Disponibilidad {_disp}% | Eficiencia {_rend}% | "
-                                  f"Avance {_av_r}% vs teórico {_av_t}%.")
+                        vel_txt = "Mantén el ritmo actual: ya cumples la velocidad objetivo."
+
+                    if _pph_ant and _pph_ant > 0:
+                        if _pph_delta < 0:
+                            paro_txt = (f"Paros/hora {_pph_act} vs {_pph_ant} anterior: "
+                                        f"MEJORA {abs(_pph_delta)}.")
+                        elif _pph_delta > 0:
+                            paro_txt = (f"Paros/hora {_pph_act} vs {_pph_ant} anterior: "
+                                        f"EMPEORA +{_pph_delta}.")
+                        else:
+                            paro_txt = f"Paros/hora {_pph_act}: igual que la corrida anterior."
+                    else:
+                        paro_txt = f"Paros/hora actual: {_pph_act} (sin corrida anterior)."
+
+                    chosen = f"{vel_txt} {paro_txt}"
 
                 # Limpieza: 1 sola línea (conservamos los números)
                 chosen = " ".join(chosen.split()).strip()
