@@ -1,2 +1,1 @@
-- [AI ticker numeric guidance](ai-ticker-numbers.md) — enforce dashboard-computed speeds deterministically (prepend in code), not via prompt; use velNecesaria not velocidadObjetivo.
-- [Meal stop discount policy](meal-stop-discount.md) — paro de comida exempts actual time capped at 30 min (min(actual,1800)) from speeds + OEE; user chose cap, not fixed-30.
+- [Dashboard frontend gotchas](dashboard-frontend.md) — waitress serves stale templates/JS (must restart + bump cache-buster); flex-basis becomes height in column layout; idle machines send null KPIs.

@@ -93,6 +93,9 @@ async function loadMachineData() {
     const muestrasP75 = Number(m.muestrasP75 ?? 0);
     const tieneP75    = muestrasP75 > 0;
 
+    // Sin trabajo cargado / sin datos de cumplimiento → estado neutro (dorado)
+    const sinDatosCumpl = (m.cumplimientoNeto == null) && (m.cumplimientoVelocidad == null);
+
     const cumplimiento = tieneP75
       ? Number(m.cumplimientoNeto ?? 0)
       : Number(m.cumplimientoVelocidad ?? 0);
@@ -100,7 +103,7 @@ async function loadMachineData() {
 
     const cumplimientoValue = document.getElementById("cumplimientoValue");
     if (cumplimientoValue) {
-      cumplimientoValue.textContent = `${cumplimiento.toFixed(1)}%`;
+      cumplimientoValue.textContent = sinDatosCumpl ? "--" : `${cumplimiento.toFixed(1)}%`;
     }
 
     // Velocidad necesaria para superar P75 en 5%
@@ -124,13 +127,15 @@ async function loadMachineData() {
       cumplimientoBar.style.width = `${Math.min(cumplimientoCap, 100)}%`;
     }
 
-    const level = cumplimiento <= 85 ? "low" : cumplimiento <= 95 ? "medium" : "high";
+    const level = sinDatosCumpl
+      ? "none"
+      : cumplimiento <= 85 ? "low" : cumplimiento <= 95 ? "medium" : "high";
     const colorMap = {
       low: "#FF3B30",
       medium: "#FF9F0A",
       high: "#00FF66"
     };
-    const cumplimientoColor = colorMap[level] || "#F5A623";
+    const cumplimientoColor = colorMap[level] || "#D9B300";
 
     if (cumplimientoBar) {
       cumplimientoBar.style.background = cumplimientoColor;
