@@ -1496,6 +1496,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
 
     avance_teorico = 0
     avance_real_turno = 0
+    piezas_teoricas_ahora = 0
 
     if piezasPorMin > 0 and horasTurno > 0:
         total_teorico_turno = piezasPorMin * horasTurno * 60
@@ -1721,6 +1722,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "avanceReal": avance_real,
         "avanceTeorico": avance_teorico,
         "avanceRealTurno": avance_real_turno,
+        "piezasTeoricasAhora": int(piezas_teoricas_ahora),
 
         "oee": oee["OEE"],
         "disponibilidad": oee["Disponibilidad"],
@@ -2351,6 +2353,15 @@ def maquina(machine_id):
     if not machine:
         return "Máquina no encontrada", 404
     return render_template("maquina.html", machine=machine, ai_enabled=_ai_enabled())
+
+
+@app.route("/trasline")
+def trasline():
+    machines = get_machines_from_db()
+    machine = next((m for m in machines if m["id"] == 5), None)
+    if not machine:
+        return "Máquina no encontrada", 404
+    return render_template("trasline.html", machine=machine, ai_enabled=_ai_enabled())
 
 
 @app.route("/api/data")
