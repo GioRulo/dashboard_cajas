@@ -99,7 +99,6 @@ async function loadMachineData() {
     const cumplimiento = tieneP75
       ? Number(m.cumplimientoNeto ?? 0)
       : Number(m.cumplimientoVelocidad ?? 0);
-    const cumplimientoCap = Math.max(0, Math.min(cumplimiento, 120));
 
     const cumplimientoValue = document.getElementById("cumplimientoValue");
     if (cumplimientoValue) {
@@ -122,24 +121,9 @@ async function loadMachineData() {
       }
     }
 
-    const cumplimientoBar = document.getElementById("cumplimientoBar");
-    if (cumplimientoBar) {
-      cumplimientoBar.style.width = `${Math.min(cumplimientoCap, 100)}%`;
-    }
-
     const level = sinDatosCumpl
       ? "none"
       : cumplimiento <= 85 ? "low" : cumplimiento <= 95 ? "medium" : "high";
-    const colorMap = {
-      low: "#FF3B30",
-      medium: "#FF9F0A",
-      high: "#00FF66"
-    };
-    const cumplimientoColor = colorMap[level] || "#D9B300";
-
-    if (cumplimientoBar) {
-      cumplimientoBar.style.background = cumplimientoColor;
-    }
 
     const velActualEl = document.getElementById("velActualDisplay");
     if (velActualEl) {
