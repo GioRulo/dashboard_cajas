@@ -322,12 +322,17 @@ OUTER APPLY (
 OUTER APPLY (
     SELECT
         COUNT(*) AS microparosActual,
-        ISNULL(SUM(DATEDIFF(SECOND, 0, ISNULL(TM.tiempoMuerto, '00:00:00'))), 0) AS tiempoMicroparosActualSeg
-    FROM Produccion.TiemposMuertos TM
-    INNER JOIN Administracion.ParosXMaquina PxM
-        ON TM.idParoXMaquina = PxM.id
-    WHERE TM.idCorrida = CA.idCorridaActual
-      AND PxM.nombreParo = 'Producción'
+        ISNULL(SUM(q.seg), 0) AS tiempoMicroparosActualSeg
+    FROM (
+        SELECT CASE WHEN TM.idTM = TA.idTM AND TM.FechaInicio IS NOT NULL
+            THEN DATEDIFF(SECOND, TM.FechaInicio, GETDATE())
+            ELSE DATEDIFF(SECOND, 0, ISNULL(TM.tiempoMuerto, '00:00:00')) END AS seg
+        FROM Produccion.TiemposMuertos TM
+        INNER JOIN Administracion.ParosXMaquina PxM
+            ON TM.idParoXMaquina = PxM.id
+        WHERE TM.idCorrida = CA.idCorridaActual
+          AND PxM.nombreParo = 'Producción'
+    ) q
 ) MPA
 
 -- Tiempo de comida del turno completo (para descontarlo del tiempo muerto)
@@ -344,11 +349,16 @@ OUTER APPLY (
 -- Tiempo de comida de la corrida activa (para ajustar el promedio de velocidad)
 OUTER APPLY (
     SELECT
-        ISNULL(SUM(DATEDIFF(SECOND, 0, ISNULL(TM3.tiempoMuerto, '00:00:00'))), 0) AS comidaCorridaSeg
-    FROM Produccion.TiemposMuertos TM3
-    INNER JOIN Administracion.ParosXMaquina PxM3 ON TM3.idParoXMaquina = PxM3.id
-    WHERE TM3.idCorrida = CA.idCorridaActual
-      AND LOWER(PxM3.nombreParo) = 'comida'
+        ISNULL(SUM(q3.seg), 0) AS comidaCorridaSeg
+    FROM (
+        SELECT CASE WHEN TM3.idTM = TA.idTM AND TM3.FechaInicio IS NOT NULL
+            THEN DATEDIFF(SECOND, TM3.FechaInicio, GETDATE())
+            ELSE DATEDIFF(SECOND, 0, ISNULL(TM3.tiempoMuerto, '00:00:00')) END AS seg
+        FROM Produccion.TiemposMuertos TM3
+        INNER JOIN Administracion.ParosXMaquina PxM3 ON TM3.idParoXMaquina = PxM3.id
+        WHERE TM3.idCorrida = CA.idCorridaActual
+          AND LOWER(PxM3.nombreParo) = 'comida'
+    ) q3
 ) CC
 
 -- Tiempo bonificado por Cambio de modelo: tope de 16 min (960 seg) por corrida, sumado en todo el turno
@@ -374,15 +384,20 @@ OUTER APPLY (
 -- Tiempo de cambio de modelo + ajuste de la corrida activa (para velocidad neta actual)
 OUTER APPLY (
     SELECT
-        ISNULL(SUM(CASE WHEN PxM5.nombreParo = 'Cambio de modelo'
-            THEN DATEDIFF(SECOND, 0, ISNULL(TM5.tiempoMuerto, '00:00:00')) ELSE 0 END), 0) AS cambioCorridaSeg,
-        ISNULL(SUM(CASE WHEN PxM5.nombreParo = 'Ajuste'
-            THEN DATEDIFF(SECOND, 0, ISNULL(TM5.tiempoMuerto, '00:00:00')) ELSE 0 END), 0) AS ajusteCorridaSeg,
-        ISNULL(SUM(DATEDIFF(SECOND, 0, ISNULL(TM5.tiempoMuerto, '00:00:00'))), 0) AS cambioAjusteCorridaSeg
-    FROM Produccion.TiemposMuertos TM5
-    INNER JOIN Administracion.ParosXMaquina PxM5 ON TM5.idParoXMaquina = PxM5.id
-    WHERE TM5.idCorrida = CA.idCorridaActual
-      AND PxM5.nombreParo IN ('Cambio de modelo', 'Ajuste')
+        ISNULL(SUM(CASE WHEN q5.nombreParo = 'Cambio de modelo' THEN q5.seg ELSE 0 END), 0) AS cambioCorridaSeg,
+        ISNULL(SUM(CASE WHEN q5.nombreParo = 'Ajuste' THEN q5.seg ELSE 0 END), 0) AS ajusteCorridaSeg,
+        ISNULL(SUM(q5.seg), 0) AS cambioAjusteCorridaSeg
+    FROM (
+        SELECT
+            PxM5.nombreParo,
+            CASE WHEN TM5.idTM = TA.idTM AND TM5.FechaInicio IS NOT NULL
+                THEN DATEDIFF(SECOND, TM5.FechaInicio, GETDATE())
+                ELSE DATEDIFF(SECOND, 0, ISNULL(TM5.tiempoMuerto, '00:00:00')) END AS seg
+        FROM Produccion.TiemposMuertos TM5
+        INNER JOIN Administracion.ParosXMaquina PxM5 ON TM5.idParoXMaquina = PxM5.id
+        WHERE TM5.idCorrida = CA.idCorridaActual
+          AND PxM5.nombreParo IN ('Cambio de modelo', 'Ajuste')
+    ) q5
 ) CAS
 
 -- Velocidad cruda reportada por la máquina (último registro DatosGrafica del turno)
