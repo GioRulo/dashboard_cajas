@@ -693,18 +693,19 @@ h1 {
 }
 
 .panel-content {
-  padding: 0.7vw 1vw;
+  padding: 0.5vw 1vw;
   display: flex;
   flex-direction: column;
-  gap: 0.6vw;
+  gap: 0.4vw;
   flex: 1;
   justify-content: center;
+  min-height: 0;
 }
 
 .cumplimiento-top {
   display: flex;
   flex-direction: column;
-  gap: 0.8vw;
+  gap: 0.4vw;
   align-items: center;
 }
 
@@ -714,7 +715,8 @@ h1 {
 }
 
 .cumplimiento-percentage {
-  font-size: 2.8vw;
+  font-size: 2.5vw;
+  line-height: 1.1;
   font-weight: 900;
   color: #fff;
   text-shadow: 0 0 20px rgba(217, 179, 0, 0.2);
@@ -754,10 +756,10 @@ h1 {
   background: rgba(245,166,35,0.08);
   border: 1px solid rgba(245,166,35,0.25);
   border-radius: 12px;
-  padding: 0.8vw;
+  padding: 0.55vw 0.8vw;
   display: flex;
   flex-direction: column;
-  gap: 0.3vw;
+  gap: 0.25vw;
   align-items: center;
 }
 
@@ -789,7 +791,7 @@ h1 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 0.5vw;
+  margin-top: 0.2vw;
   padding: 0 0.1vw;
 }
 
@@ -815,7 +817,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 0.4vw;
-  margin-top: 0.4vw;
+  margin-top: 0.15vw;
   padding: 0.2vw 0.3vw;
   background: rgba(255,255,255,0.05);
   border-radius: 4px;
