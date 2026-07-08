@@ -121,6 +121,9 @@ DATA_CACHE = {
 TARGETS_STATE = {}   # {machine_id: last_idCorridaActual}
 
 UPDATE_INTERVAL_SEC = 4
+
+# Tope de descuento por paro de comida (la comida oficial dura 30 min)
+COMIDA_DESCUENTO_MAX_SEG = 30 * 60
 MACHINE_LIST_REFRESH_SEC = 60
 MAX_WORKERS = 8
 
@@ -990,7 +993,9 @@ TMAgg AS (
                  THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_ajuste,
         COUNT(CASE WHEN p.etiqueta IN ('Produccion','Producción') THEN 1 END) AS num_paros_prod,
         SUM(CASE WHEN p.etiqueta IN ('Produccion','Producción')
-                 THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_tm_prod
+                 THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_tm_prod,
+        SUM(CASE WHEN LOWER(pxm.nombreParo) = 'comida'
+                 THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_comida
     FROM Produccion.TiemposMuertos tm
     JOIN Administracion.ParosXMaquina pxm ON pxm.id = tm.idParoXMaquina
     JOIN Administracion.Paros p ON p.idParo = pxm.idParo
@@ -1006,7 +1011,8 @@ SELECT
     ISNULL(ta.seg_ajuste, 0)                                              AS seg_ajuste,
     ISNULL(ta.seg_cambio, 0) + ISNULL(ta.seg_ajuste, 0)                  AS seg_cambio_ajuste,
     ISNULL(ta.num_paros_prod, 0)                                          AS num_paros_prod,
-    ISNULL(ta.seg_tm_prod, 0)                                             AS seg_tm_prod
+    ISNULL(ta.seg_tm_prod, 0)                                             AS seg_tm_prod,
+    ISNULL(ta.seg_comida, 0)                                              AS seg_comida
 FROM Historico10 h
 CROSS JOIN CorridaActual CA
 LEFT JOIN TMAgg ta ON ta.idCorrida = h.idCorrida
@@ -1194,6 +1200,7 @@ def fetch_part_p75_for_machine(machine_id: int):
             seg_a  = int(r.get("seg_ajuste") or 0)
             np_ = int(r.get("num_paros_prod") or 0)
             seg_tp = int(r.get("seg_tm_prod") or 0)
+            seg_com = min(int(r.get("seg_comida") or 0), COMIDA_DESCUENTO_MAX_SEG)
             id_corrida = int(r.get("idCorrida") or 0)
 
             seg_neto = seg_elapsed - seg_ca
@@ -1206,8 +1213,11 @@ def fetch_part_p75_for_machine(machine_id: int):
             paros_list.append(np_)
             seg_tm_prods.append(seg_tp)
 
-            if seg_elapsed > 60:
-                pph = np_ * 3600.0 / seg_elapsed
+            # Paros/hora sobre tiempo productivo real:
+            # elapsed − comida − cambio+ajuste − tiempo muerto de paros en producción
+            seg_productivo = seg_elapsed - seg_com - seg_ca - seg_tp
+            if seg_productivo > 60:
+                pph = np_ * 3600.0 / seg_productivo
                 paros_por_hora_list.append(pph)
                 if id_corrida > prev_corrida_id:
                     prev_corrida_id     = id_corrida
@@ -1257,6 +1267,39 @@ def fetch_corrida_duration_sec(corrida_id: int):
         return max(0, duracion)
     except Exception:
         return 0
+    finally:
+        conn.close()
+
+
+def fetch_corrida_setup_comida_sec(corrida_id: int):
+    """Segundos de cambio de modelo + ajuste y de comida de una corrida histórica.
+    Devuelve (seg_cambio_ajuste, seg_comida)."""
+    if not corrida_id or corrida_id <= 0:
+        return 0, 0
+
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT
+                ISNULL(SUM(CASE WHEN p.etiqueta IN ('Cambio de modelo','Ajuste')
+                         THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END), 0) AS seg_ca,
+                ISNULL(SUM(CASE WHEN LOWER(pxm.nombreParo) = 'comida'
+                         THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END), 0) AS seg_comida
+            FROM Produccion.TiemposMuertos tm
+            JOIN Administracion.ParosXMaquina pxm ON pxm.id = tm.idParoXMaquina
+            JOIN Administracion.Paros p ON p.idParo = pxm.idParo
+            WHERE tm.idCorrida = ?
+            """,
+            corrida_id
+        )
+        row = cur.fetchone()
+        if not row:
+            return 0, 0
+        return max(0, int(row[0] or 0)), max(0, int(row[1] or 0))
+    except Exception:
+        return 0, 0
     finally:
         conn.close()
 
@@ -1381,7 +1424,6 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
     # Paro de comida: se descuenta el tiempo real pero como máximo 30 min (la comida
     # oficial dura 30 min) para que no penalice velocidades ni desempeño. Si el paro real
     # fue menor se descuenta lo real; si fue mayor, solo se exenta hasta 30 min.
-    COMIDA_DESCUENTO_MAX_SEG = 30 * 60
     comida_turno_seg = min(comida_turno_seg, COMIDA_DESCUENTO_MAX_SEG)
     comida_corrida_seg = min(comida_corrida_seg, COMIDA_DESCUENTO_MAX_SEG)
     # Descuenta tiempo de comida del tiempo muerto (no debe penalizar la máquina)
@@ -1579,19 +1621,35 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
     paros_por_hora_actual = 0.0
     paros_por_hora_benchmark = 0.0
     try:
-        inicio = corrida_inicio_dt
-        minutos_actual = 0.0
-        if inicio is not None:
-            minutos_actual = max(0.0, (now - inicio).total_seconds() / 60.0)
-        if minutos_actual > 0:
-            paros_por_hora_actual = round((microparos_actual / minutos_actual) * 60.0, 2)
+        # Tiempo productivo real de la corrida actual:
+        # elapsed − comida − cambio+ajuste − tiempo muerto de microparos
+        seg_productivo_actual = 0.0
+        if corrida_inicio_dt is not None:
+            seg_elapsed_actual = max(0.0, (now - corrida_inicio_dt).total_seconds())
+            seg_productivo_actual = max(
+                0.0,
+                seg_elapsed_actual
+                - comida_corrida_seg
+                - cambio_ajuste_corrida_seg
+                - tiempo_microparos_actual_seg,
+            )
+        if seg_productivo_actual > 60:
+            paros_por_hora_actual = round(microparos_actual * 3600.0 / seg_productivo_actual, 2)
         else:
             paros_por_hora_actual = 0.0
 
         benchmark_corrida_duracion_seg = fetch_corrida_duration_sec(benchmark_corrida_id)
-        minutos_corrida_benchmark = max(0.0, benchmark_corrida_duracion_seg / 60.0)
-        if minutos_corrida_benchmark > 0:
-            paros_por_hora_benchmark = round((microparos_benchmark / minutos_corrida_benchmark) * 60.0, 2)
+        bench_ca_seg, bench_comida_seg = fetch_corrida_setup_comida_sec(benchmark_corrida_id)
+        bench_comida_seg = min(bench_comida_seg, COMIDA_DESCUENTO_MAX_SEG)
+        seg_productivo_benchmark = max(
+            0.0,
+            benchmark_corrida_duracion_seg
+            - bench_comida_seg
+            - bench_ca_seg
+            - tiempo_microparos_benchmark_seg,
+        )
+        if seg_productivo_benchmark > 60:
+            paros_por_hora_benchmark = round(microparos_benchmark * 3600.0 / seg_productivo_benchmark, 2)
         else:
             paros_por_hora_benchmark = 0.0
     except Exception:
