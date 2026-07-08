@@ -418,14 +418,11 @@ async function loadMachineData() {
         const diffSeg   = Math.abs(sumActSeg - sumP75Seg);
         const mm = Math.floor(diffSeg / 60);
         const ss = String(Math.floor(diffSeg % 60)).padStart(2, "0");
-        const diffFmt = mm > 0 ? `${mm}:${ss} min` : `${Math.floor(diffSeg)} seg`;
-        if (sumActSeg <= sumP75Seg) {
-          setupTotalDeltaEl.className = "delta-status negative";
-          setupTotalDeltaEl.textContent = diffSeg === 0 ? "Igual a la meta" : `${diffFmt} bajo meta P75`;
-        } else {
-          setupTotalDeltaEl.className = "delta-status positive";
-          setupTotalDeltaEl.textContent = `${diffFmt} sobre meta P75`;
-        }
+        const diffFmt = `${String(mm).padStart(2, "0")}:${ss}`;
+        setupTotalDeltaEl.className = sumActSeg <= sumP75Seg
+          ? "delta-status negative"
+          : "delta-status positive";
+        setupTotalDeltaEl.textContent = diffFmt;
       } else if (setupTotalDeltaEl) {
         setupTotalDeltaEl.textContent = "";
       }

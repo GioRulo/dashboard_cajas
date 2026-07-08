@@ -881,6 +881,12 @@ h1 {
   white-space: nowrap;
 }
 
+.setup-total-delta-row .delta-status {
+  font-size: 2.6vw;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
 .setup-content {
   display: flex;
   flex-direction: column;
