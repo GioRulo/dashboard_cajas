@@ -35,13 +35,12 @@ function setTrendArrow(id, current, past, invertGood) {
   if (isNaN(pct) || !isFinite(pct)) { hide(); return; }
 
   const absPct = Math.abs(pct);
-  if (absPct < 0.05) { el.textContent = "→ 0%"; el.className = "trend-arrow trend-neutral"; return; }
+  if (absPct < 0.05) { hide(); return; }
 
-  const pctText = absPct < 10 ? absPct.toFixed(1) : Math.round(absPct).toString();
   const isUp    = pct > 0;
   const isGood  = invertGood ? !isUp : isUp;
 
-  el.textContent = `${isUp ? "▲" : "▼"} ${pctText}%`;
+  el.textContent = isUp ? "▲" : "▼";
   el.className   = `trend-arrow ${isGood ? "trend-up" : "trend-down"}`;
 }
 
