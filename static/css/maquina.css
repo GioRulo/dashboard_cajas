@@ -891,12 +891,15 @@ h1 {
   gap: 0;
 }
 
-/* Cada columna: label arriba, barras y delta abajo en columna */
+/* Cada columna: label arriba; barras y delta en la misma fila (delta a la derecha,
+   centrado verticalmente al nivel de las barras) */
 .setup-col {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.1vw;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 0.8vw;
+  row-gap: 0.1vw;
   padding: 0.2vw 0.8vw;
   min-width: 0;
 }
@@ -904,16 +907,22 @@ h1 {
 .setup-col:first-child { padding-left: 0; }
 .setup-col:last-child  { padding-right: 0; }
 
-/* Dentro de columna: setup-bars y setup-delta NO usan flex-basis como altura */
+.setup-col .setup-col-label {
+  grid-column: 1 / -1;
+}
+
 .setup-col .setup-bars {
   flex: none;
   width: 100%;
+  min-width: 0;
 }
 
 .setup-col .setup-delta {
   flex: none;      /* anula el flex: 0 0 14vw que era ancho en layout horizontal */
-  width: 100%;
+  width: auto;
   text-align: right;
+  white-space: nowrap;
+  align-self: center;
 }
 
 .setup-col-label {
