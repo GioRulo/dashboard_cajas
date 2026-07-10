@@ -2355,22 +2355,35 @@ def maquina(machine_id):
     return render_template("maquina.html", machine=machine, ai_enabled=_ai_enabled())
 
 
+@app.route("/monitor")
+def monitor():
+    machines = get_machines_from_db()
+    machines = sorted(machines, key=lambda m: m["id"])
+    if not machines:
+        return "No hay máquinas disponibles", 404
+    try:
+        selected_id = int(request.args.get("maquina", ""))
+    except (TypeError, ValueError):
+        selected_id = None
+    if selected_id is None or not any(m["id"] == selected_id for m in machines):
+        selected_id = machines[0]["id"]
+    machines_lite = [{"id": m["id"], "nombre": m["nombre"]} for m in machines]
+    return render_template(
+        "monitor.html",
+        machines=machines_lite,
+        selected_id=selected_id,
+        ai_enabled=_ai_enabled(),
+    )
+
+
 @app.route("/trasline")
 def trasline():
-    machines = get_machines_from_db()
-    machine = next((m for m in machines if m["id"] == 5), None)
-    if not machine:
-        return "Máquina no encontrada", 404
-    return render_template("trasline.html", machine=machine, ai_enabled=_ai_enabled())
+    return redirect(url_for("monitor", maquina=5))
 
 
 @app.route("/dro")
 def dro():
-    machines = get_machines_from_db()
-    machine = next((m for m in machines if m["id"] == 3), None)
-    if not machine:
-        return "Máquina no encontrada", 404
-    return render_template("dro.html", machine=machine, ai_enabled=_ai_enabled())
+    return redirect(url_for("monitor", maquina=3))
 
 
 @app.route("/api/data")

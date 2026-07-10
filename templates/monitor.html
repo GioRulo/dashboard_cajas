@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trasline · Tablero</title>
+  <title>Monitor de Producción · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=6">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=8">
 </head>
 <body>
   <div class="board">
@@ -13,8 +13,13 @@
     <!-- ============ HEADER ============ -->
     <header class="hdr">
       <div class="hdr-brand">
-        <div class="hdr-name">TRASLINE</div>
-        <div class="hdr-sub">TRANSFORMADORA <span id="hdrMachineNum">5</span></div>
+        <div class="hdr-name" id="hdrName">—</div>
+        <div class="hdr-sub" id="hdrSub">MÁQUINA <span id="hdrMachineNum">—</span></div>
+        <select id="machineFilter" class="machine-filter">
+          {% for mq in machines %}
+          <option value="{{ mq.id }}" {% if mq.id == selected_id %}selected{% endif %}>{{ mq.nombre }}</option>
+          {% endfor %}
+        </select>
       </div>
 
       <div class="hdr-card hdr-estado">
@@ -248,9 +253,10 @@
   </div>
 
   <script>
-    window.TRASLINE_ID = {{ machine.id }};
+    window.SELECTED_ID = {{ selected_id }};
+    window.MACHINES = {{ machines | tojson }};
     window.AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
   </script>
-  <script src="{{ url_for('static', filename='js/trasline.js') }}?v=6"></script>
+  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=8"></script>
 </body>
 </html>

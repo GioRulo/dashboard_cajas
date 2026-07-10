@@ -1,5 +1,18 @@
 (function () {
-  const MID = window.TRASLINE_ID || 5;
+  const MACHINES = window.MACHINES || [];
+  const SUB_LABELS = { 5: "TRANSFORMADORA", 3: "IMPRESORA" };
+
+  function isValidMid(id) {
+    return MACHINES.some((mq) => mq.id === id);
+  }
+  function machineIdFromUrl() {
+    const p = new URLSearchParams(window.location.search).get("maquina");
+    const n = parseInt(p, 10);
+    return Number.isFinite(n) ? n : null;
+  }
+  const DEFAULT_MID = window.SELECTED_ID || (MACHINES[0] && MACHINES[0].id) || 5;
+  const _urlMid = machineIdFromUrl();
+  let MID = _urlMid && isValidMid(_urlMid) ? _urlMid : DEFAULT_MID;
   const POLL_MS = 4000;
 
   const $ = (id) => document.getElementById(id);
@@ -152,6 +165,13 @@
 
   /* ---------- render principal ---------- */
   function render(m) {
+    /* branding dinámico */
+    if (m.nombre) {
+      $("hdrName").textContent = String(m.nombre).toUpperCase();
+      $("hdrSub").firstChild.nodeValue = (SUB_LABELS[MID] || "MÁQUINA") + " ";
+      $("hdrMachineNum").textContent = MID;
+    }
+
     /* header */
     const corriendo = m.estado === "Corriendo";
     const estadoText = $("estadoText");
@@ -349,29 +369,57 @@
 
   /* ---------- fetch loops ---------- */
   async function poll() {
+    const reqMid = MID;
     try {
-      const res = await fetch(`/api/machine/${MID}`, { cache: "no-store" });
-      if (!res.ok) return;
+      const res = await fetch(`/api/machine/${reqMid}`, { cache: "no-store" });
+      if (!res.ok || reqMid !== MID) return;
       const m = await res.json();
-      if (m && !m.error) render(m);
+      if (reqMid === MID && m && !m.error) render(m);
     } catch (e) {
-      console.error("Error al cargar datos de trasline:", e);
+      console.error("Error al cargar datos de la máquina:", e);
     }
   }
 
   async function pollAI() {
     if (!window.AI_ENABLED) return;
+    const reqMid = MID;
     try {
-      const res = await fetch(`/api/ai/machine/${MID}`, { cache: "no-store" });
-      if (!res.ok) return;
+      const res = await fetch(`/api/ai/machine/${reqMid}`, { cache: "no-store" });
+      if (!res.ok || reqMid !== MID) return;
       const data = await res.json();
       if (!data.enabled) {
         document.getElementById("iaPanel").style.display = "none";
         return;
       }
+      if (reqMid !== MID) return;
       const txt = (data.text || "").trim();
       $("iaText").textContent = txt || "IA: sin mensaje aún...";
     } catch (e) { /* silencioso */ }
+  }
+
+  /* ---------- cambio de máquina ---------- */
+  function resetForMachine() {
+    velHistory.length = 0;
+    planHistory.length = 0;
+    planCeiling = 0;
+    $("hdrVelReal").textContent = "—";
+  }
+
+  function switchMachine(newId) {
+    if (newId === MID || !isValidMid(newId)) return;
+    MID = newId;
+    resetForMachine();
+    const url = new URL(window.location);
+    url.searchParams.set("maquina", MID);
+    window.history.replaceState({}, "", url);
+    poll();
+    pollAI();
+  }
+
+  const filterEl = $("machineFilter");
+  if (filterEl) {
+    filterEl.value = String(MID);
+    filterEl.addEventListener("change", (e) => switchMachine(parseInt(e.target.value, 10)));
   }
 
   poll();

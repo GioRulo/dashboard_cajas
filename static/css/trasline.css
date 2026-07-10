@@ -50,6 +50,20 @@ html, body {
 .hdr-name { font-size: 2vw; font-weight: 900; letter-spacing: 0.05em; }
 .hdr-sub { font-size: 0.85vw; color: var(--amber); font-weight: 700; letter-spacing: 0.08em; }
 .hdr-sub span { font-size: 1.4vw; }
+.machine-filter {
+  margin-top: 0.5vh;
+  background: var(--card-bg);
+  color: var(--txt);
+  border: 1px solid #2d3546;
+  border-radius: 0.4vw;
+  padding: 0.3vh 0.5vw;
+  font-size: 0.8vw;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  outline: none;
+}
+.machine-filter:hover { border-color: var(--green); }
 
 .hdr-card {
   background: var(--card-bg);
