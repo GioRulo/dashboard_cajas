@@ -1,4 +1,5 @@
 - [Dashboard frontend gotchas](dashboard-frontend.md) — waitress serves stale templates/JS (must restart + bump cache-buster); flex-basis becomes height in column layout; idle machines send null KPIs.
 - [AI ticker contract](ai-ticker-contract.md) — AI supervisor ticker MUST give operator velocity recs + current-vs-previous paros comparison; don't re-forbid operational advice (policy reversed once).
 - [Paros/Hora denominator](paros-hora-denominator.md) — all variants (actual/P75/benchmark) must use identical productive-time denominator (−comida −cambio/ajuste −TM producción, >60s) or comparisons bias.
+- [Live dashboard chart stability](dashboard-live-charts.md) — client-accumulated charts need fixed/sticky Y scales; ETA use velocidadPromedioCorridaRaw not rolling; round paros/min; donut mixes shift vs corrida scope (open bug).
 - [Open downtime rows](open-downtime-rows.md) — active paro has FechaFin=FechaInicio & TiempoMuerto=0 (not NULL fechaFin); detect via idTM=TA.idTM and add GETDATE()−FechaInicio in an inner derived table.

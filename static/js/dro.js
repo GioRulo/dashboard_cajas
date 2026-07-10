@@ -28,6 +28,14 @@
   function secToMin(s) {
     return Math.round((s || 0) / 60);
   }
+  function secToHHMMSS(s) {
+    if (s == null || s < 0) s = 0;
+    s = Math.floor(s);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const ss = s % 60;
+    return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(ss).padStart(2, "0");
+  }
   function kpiClass(v, goodAt, warnAt) {
     if (v == null) return "";
     if (v >= goodAt) return "good";
@@ -48,13 +56,15 @@
   const velHistory = [];   // muestras de velocidad
   const planHistory = [];  // { actual, meta } acumulado
   const MAX_SAMPLES = 40;
+  let planCeiling = 0;     // techo pegajoso para la gráfica del plan (crece, no encoge)
 
   function renderVelChart(meta) {
     const wrap = $("velChart");
     if (!wrap) return;
     wrap.innerHTML = "";
     const samples = velHistory.slice(-14);
-    const max = Math.max(meta || 0, ...samples, 1);
+    // Escala FIJA basada en la meta para que las barras no se reescalen en cada refresco.
+    const max = (meta && meta > 0) ? meta * 1.15 : Math.max(...samples, 1);
     samples.forEach((v) => {
       const bar = document.createElement("div");
       bar.className = "vel-bar";
@@ -69,14 +79,20 @@
     });
   }
 
-  function renderPlanChart() {
+  function renderPlanChart(ceiling) {
     const svg = $("planChart");
     if (!svg || planHistory.length < 2) return;
     const W = 400, H = 90, PAD = 4;
     const pts = planHistory.slice(-MAX_SAMPLES);
-    const maxY = Math.max(...pts.map((p) => Math.max(p.actual, p.meta)), 1);
+    // Escala FIJA (el pedido total) para que la línea crezca suave y no salte verticalmente.
+    const maxY = (ceiling && ceiling > 0)
+      ? ceiling
+      : Math.max(...pts.map((p) => Math.max(p.actual, p.meta)), 1);
     const x = (i) => PAD + (i / (pts.length - 1)) * (W - 2 * PAD);
-    const y = (v) => H - PAD - (v / maxY) * (H - 2 * PAD);
+    const y = (v) => {
+      const yy = H - PAD - (Math.max(0, v) / maxY) * (H - 2 * PAD);
+      return Math.min(H - PAD, Math.max(PAD, yy));
+    };
     const line = (key) => pts.map((p, i) => `${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(" ");
     svg.innerHTML =
       `<polyline points="${line("meta")}" fill="none" stroke="#8b95a5" stroke-width="1.5" stroke-dasharray="4 3"/>` +
@@ -161,11 +177,11 @@
       $("progresoPct").textContent = "";
     }
 
-    /* tiempo restante: piezas faltantes / velocidad rolling */
-    const velRoll = safeNum(m.velocidadRolling) || safeNum(m.velocidadActualRaw);
-    if (fab != null && pedido != null && velRoll && velRoll > 0) {
+    /* tiempo restante: piezas faltantes / velocidad promedio de la corrida (estable) */
+    const velEta = safeNum(m.velocidadPromedioCorridaRaw) || safeNum(m.velocidadRolling) || safeNum(m.velocidadActualRaw);
+    if (fab != null && pedido != null && velEta && velEta > 0) {
       const faltan = Math.max(0, pedido - fab);
-      const horas = faltan / velRoll;
+      const horas = faltan / velEta;
       const totMin = Math.round(horas * 60);
       const hh = Math.floor(totMin / 60);
       const mm = totMin % 60;
@@ -202,7 +218,8 @@
       planBadge.className = "plan-badge " + (dif < 0 ? "atrasado" : "adelantado");
       planHistory.push({ actual: fabTurno, meta: metaPzas });
       if (planHistory.length > MAX_SAMPLES) planHistory.shift();
-      renderPlanChart();
+      planCeiling = Math.max(planCeiling, metaPzas, fabTurno);
+      renderPlanChart(planCeiling * 1.1);
     } else {
       $("planDif").textContent = "—";
       planBadge.textContent = "";
@@ -235,8 +252,8 @@
     /* Frecuencia de paros: 1 paro cada X minutos = 60 / pph */
     const pphAct = safeNum(m.parosPorHoraActual);
     const pphP75 = safeNum(m.parosPorHoraP75);
-    $("parosActualMin").textContent = pphAct && pphAct > 0 ? (60 / pphAct).toFixed(1) : "—";
-    $("parosMetaMin").textContent = pphP75 && pphP75 > 0 ? (60 / pphP75).toFixed(1) : "—";
+    $("parosActualMin").textContent = pphAct && pphAct > 0 ? String(Math.round(60 / pphAct)) : "—";
+    $("parosMetaMin").textContent = pphP75 && pphP75 > 0 ? String(Math.round(60 / pphP75)) : "—";
     const compEl = $("parosComp");
     const compSub = $("parosCompSub");
     if (pphAct != null && pphP75 != null && pphP75 > 0 && pphAct > 0) {
@@ -299,8 +316,7 @@
       statusSub.textContent = "";
     }
     $("microTiempo").textContent = m.tiempoMicroparosActual || "—";
-    const prom = mpAct && mpAct > 0 ? secToMMSS(microSeg / mpAct) : "—";
-    $("microProm").textContent = prom === "—" ? prom : "00:" + prom;
+    $("microProm").textContent = mpAct && mpAct > 0 ? secToHHMMSS(microSeg / mpAct) : "—";
 
     /* Setup */
     const setActSeg = safeNum(m.cambioAjusteCorridaSeg);

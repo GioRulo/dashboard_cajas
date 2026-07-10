@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DRO · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=2">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=5">
 </head>
 <body>
   <div class="board">
@@ -245,6 +245,6 @@
     window.DRO_ID = {{ machine.id }};
     window.AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
   </script>
-  <script src="{{ url_for('static', filename='js/dro.js') }}?v=2"></script>
+  <script src="{{ url_for('static', filename='js/dro.js') }}?v=5"></script>
 </body>
 </html>
