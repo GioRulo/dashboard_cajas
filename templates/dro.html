@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DRO · Tablero</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=2">
+</head>
+<body>
+  <div class="board">
+
+    <!-- ============ HEADER ============ -->
+    <header class="hdr">
+      <div class="hdr-brand">
+        <div class="hdr-name">DRO</div>
+        <div class="hdr-sub">IMPRESORA <span id="hdrMachineNum">3</span></div>
+      </div>
+
+      <div class="hdr-card hdr-estado">
+        <div class="estado-icon" id="estadoIcon">▶</div>
+        <div>
+          <div class="hdr-label">ESTADO ACTUAL</div>
+          <div class="estado-text" id="estadoText">—</div>
+          <div class="estado-desde" id="estadoDesde"></div>
+        </div>
+      </div>
+
+      <div class="hdr-card">
+        <div class="hdr-label">PARTE</div>
+        <div class="hdr-big" id="hdrParte">—</div>
+      </div>
+
+      <div class="hdr-card">
+        <div class="hdr-label">ORDEN</div>
+        <div class="hdr-big" id="hdrOrden">—</div>
+      </div>
+
+      <div class="hdr-card hdr-progreso">
+        <div class="hdr-label">PROGRESO</div>
+        <div class="hdr-big"><span id="hdrProgreso">—</span></div>
+        <div class="progreso-bar"><div class="progreso-fill" id="progresoFill"></div></div>
+        <div class="progreso-pct" id="progresoPct"></div>
+      </div>
+
+      <div class="hdr-card">
+        <div class="hdr-label">TIEMPO RESTANTE</div>
+        <div class="hdr-big tiempo-restante" id="hdrRestante">—</div>
+        <div class="hdr-mini">para completar orden</div>
+      </div>
+
+      <div class="hdr-right">
+        <div class="hdr-clock"><span id="hdrHora">--:--</span></div>
+        <div class="hdr-date" id="hdrFecha"></div>
+      </div>
+    </header>
+
+    <!-- ============ KPI ROW ============ -->
+    <section class="kpi-row">
+      <div class="kpi-card" id="kpiOee">
+        <div class="kpi-head"><span class="kpi-ico">📈</span> OEE</div>
+        <div class="kpi-val" id="oeeVal">—</div>
+      </div>
+      <div class="kpi-card" id="kpiDisp">
+        <div class="kpi-head"><span class="kpi-ico">🕐</span> DISPONIBILIDAD</div>
+        <div class="kpi-val" id="dispVal">—</div>
+      </div>
+      <div class="kpi-card" id="kpiRend">
+        <div class="kpi-head"><span class="kpi-ico">⚡</span> RENDIMIENTO</div>
+        <div class="kpi-val" id="rendVal">—</div>
+      </div>
+      <div class="kpi-card" id="kpiCal">
+        <div class="kpi-head"><span class="kpi-ico">✔</span> CALIDAD</div>
+        <div class="kpi-val" id="calVal">—</div>
+      </div>
+    </section>
+
+    <!-- ============ PANEL ROW 1 ============ -->
+    <section class="panel-row">
+
+      <div class="panel panel-green">
+        <div class="panel-title"><span>🎯</span> CUMPLIMIENTO DEL PLAN</div>
+        <div class="plan-grid">
+          <div class="plan-col">
+            <div class="plan-label">META</div>
+            <div class="plan-val" id="planMeta">—</div>
+            <div class="plan-unit">Piezas</div>
+          </div>
+          <div class="plan-col">
+            <div class="plan-label">ACTUAL</div>
+            <div class="plan-val" id="planActual">—</div>
+            <div class="plan-unit">Piezas</div>
+          </div>
+          <div class="plan-col">
+            <div class="plan-label">DIFERENCIA</div>
+            <div class="plan-val" id="planDif">—</div>
+            <div class="plan-unit">Piezas</div>
+            <div class="plan-badge" id="planBadge"></div>
+          </div>
+        </div>
+        <div class="plan-chart-wrap">
+          <div class="plan-legend">
+            <span class="lg lg-actual">— Actual</span>
+            <span class="lg lg-meta">-- Meta</span>
+          </div>
+          <svg id="planChart" viewBox="0 0 400 90" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+
+      <div class="panel panel-blue">
+        <div class="panel-title"><span>⚡</span> VELOCIDAD (PIEZAS/HORA)</div>
+        <div class="vel-grid">
+          <div class="vel-col">
+            <div class="vel-label">ACTUAL</div>
+            <div class="vel-val" id="velActual">—</div>
+            <div class="vel-unit">pzas/hr</div>
+          </div>
+          <div class="vel-col">
+            <div class="vel-label">META</div>
+            <div class="vel-val vel-meta" id="velMeta">—</div>
+            <div class="vel-unit">pzas/hr</div>
+          </div>
+          <div class="vel-col">
+            <div class="vel-label">CUMPLIMIENTO</div>
+            <div class="vel-val" id="velCumpl">—</div>
+            <div class="vel-delta" id="velDelta"></div>
+          </div>
+        </div>
+        <div class="vel-chart" id="velChart"></div>
+      </div>
+
+      <div class="panel panel-purple">
+        <div class="panel-title"><span>⏸</span> FRECUENCIA DE PAROS</div>
+        <div class="paros-grid">
+          <div class="paros-col">
+            <div class="paros-label">ACTUAL</div>
+            <div class="paros-mini">1 paro cada</div>
+            <div class="paros-val" id="parosActualMin">—</div>
+            <div class="paros-unit">minutos</div>
+          </div>
+          <div class="paros-col">
+            <div class="paros-label">META P75 (10 CORRIDAS)</div>
+            <div class="paros-mini paros-mini-amber">1 paro cada</div>
+            <div class="paros-val paros-val-amber" id="parosMetaMin">—</div>
+            <div class="paros-unit">minutos</div>
+          </div>
+          <div class="paros-col">
+            <div class="paros-label">COMPARATIVO</div>
+            <div class="paros-comp" id="parosComp">—</div>
+            <div class="paros-comp-sub" id="parosCompSub"></div>
+          </div>
+        </div>
+        <div class="paros-foot">(Calculado sobre tiempo productivo) ⓘ</div>
+      </div>
+    </section>
+
+    <!-- ============ PANEL ROW 2 ============ -->
+    <section class="panel-row">
+
+      <div class="panel panel-red">
+        <div class="panel-title"><span>🕐</span> TIEMPO PERDIDO HOY</div>
+        <div class="perdido-wrap">
+          <div class="donut-wrap">
+            <div class="donut" id="perdidoDonut">
+              <div class="donut-center"><span id="perdidoTotal">—</span><small>Total</small></div>
+            </div>
+          </div>
+          <div class="perdido-list">
+            <div class="pl-row"><span class="pl-dot pl-red"></span><span class="pl-name">Microparos</span><span class="pl-min" id="plMicro">—</span><span class="pl-pct" id="plMicroPct"></span></div>
+            <div class="pl-row"><span class="pl-dot pl-amber"></span><span class="pl-name">Cambios (Setup)</span><span class="pl-min" id="plSetup">—</span><span class="pl-pct" id="plSetupPct"></span></div>
+            <div class="pl-row"><span class="pl-dot pl-blue"></span><span class="pl-name">Otros paros</span><span class="pl-min" id="plOtros">—</span><span class="pl-pct" id="plOtrosPct"></span></div>
+            <div class="perdido-foot">% sobre tiempo muerto del turno</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel panel-amber">
+        <div class="panel-title"><span>📊</span> MICROPAROS</div>
+        <div class="micro-grid">
+          <div class="micro-col">
+            <div class="micro-label">HOY</div>
+            <div class="micro-val" id="microHoy">—</div>
+          </div>
+          <div class="micro-col">
+            <div class="micro-label">OBJETIVO P75</div>
+            <div class="micro-val micro-val-dim" id="microObj">—</div>
+            <div class="micro-unit">(10 corridas)</div>
+          </div>
+          <div class="micro-col micro-status" id="microStatusCol">
+            <div class="micro-check" id="microCheck">✔</div>
+            <div class="micro-status-txt" id="microStatusTxt">—</div>
+            <div class="micro-status-sub" id="microStatusSub"></div>
+          </div>
+        </div>
+        <div class="micro-foot">
+          <span>Tiempo microparos: <b id="microTiempo">—</b></span>
+          <span>Duración promedio: <b id="microProm">—</b></span>
+        </div>
+      </div>
+
+      <div class="panel panel-orange">
+        <div class="panel-title"><span>⚙</span> SETUP (CAMBIO DE MODELO)</div>
+        <div class="setup-grid">
+          <div class="setup-col">
+            <div class="setup-label">ACTUAL</div>
+            <div class="setup-val" id="setupActual">—</div>
+            <div class="setup-unit">min</div>
+          </div>
+          <div class="setup-col">
+            <div class="setup-label">META P75</div>
+            <div class="setup-val setup-val-dim" id="setupMeta">—</div>
+            <div class="setup-unit">min</div>
+          </div>
+          <div class="setup-col setup-status" id="setupStatusCol">
+            <div class="setup-check" id="setupCheck">✔</div>
+            <div class="setup-delta" id="setupDelta">—</div>
+            <div class="setup-delta-sub" id="setupDeltaSub"></div>
+          </div>
+        </div>
+        <div class="setup-foot">
+          <span>Ajuste: <b id="setupAjuste">—</b></span>
+          <span>Diferencia vs P75</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ BOTTOM ROW ============ -->
+    <section class="bottom-row">
+      <div class="panel panel-teal ia-panel" id="iaPanel">
+        <div class="panel-title"><span>🤖</span> IA SUPERVISOR</div>
+        <div class="ia-text" id="iaText">IA: sin mensaje aún...</div>
+      </div>
+
+      <div class="panel panel-darkred alertas-panel">
+        <div class="panel-title alertas-title"><span>⚠</span> ALERTAS ACTIVAS <span class="alertas-count" id="alertasCount">0</span></div>
+        <div class="alertas-list" id="alertasList">
+          <div class="alerta-empty">Sin alertas activas</div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    window.DRO_ID = {{ machine.id }};
+    window.AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
+  </script>
+  <script src="{{ url_for('static', filename='js/dro.js') }}?v=2"></script>
+</body>
+</html>

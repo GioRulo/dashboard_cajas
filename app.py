@@ -2364,6 +2364,15 @@ def trasline():
     return render_template("trasline.html", machine=machine, ai_enabled=_ai_enabled())
 
 
+@app.route("/dro")
+def dro():
+    machines = get_machines_from_db()
+    machine = next((m for m in machines if m["id"] == 3), None)
+    if not machine:
+        return "Máquina no encontrada", 404
+    return render_template("dro.html", machine=machine, ai_enabled=_ai_enabled())
+
+
 @app.route("/api/data")
 def api_data():
     with CACHE_LOCK:
