@@ -19,10 +19,9 @@
 <body>
   <h1>⚡ Dashboard General ⚡</h1>
   <div class="links">
-    {% set machine_routes = {1: '/miniline', 2: '/midline', 3: '/dro', 5: '/trasline'} %}
     {% for m in machines %}
       <div class="link-card">
-        <a href="{{ machine_routes.get(m.id, url_for('maquina', machine_id=m.id)) }}">Máquina {{ loop.index }} - {{ m.nombre }}</a>
+        <a href="{{ url_for('maquina', machine_id=m.id) }}">Máquina {{ loop.index }} - {{ m.nombre }}</a>
       </div>
     {% endfor %}
   </div>

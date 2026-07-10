@@ -1,10 +1,5 @@
 let STATUS = null;
 
-const MACHINE_ROUTES = { 1: "/miniline", 2: "/midline", 3: "/dro", 5: "/trasline" };
-function machineUrl(id) {
-  return MACHINE_ROUTES[id] || `/mach${id}`;
-}
-
 async function loadStatus() {
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
@@ -45,13 +40,13 @@ async function loadData() {
     }
 
     machines.forEach(m => {
-      const url = machineUrl(m.id);
+      const machineUrl = `/mach${m.id}`;
       let cardHTML = `<div class="card">`;
 
       // 🟥 Apagada
       if (m.apagada) {
         cardHTML += `
-          <h2><a href="${url}" style="color:#F5A623;text-decoration:underline;">${m.nombre}</a></h2>
+          <h2><a href="${machineUrl}" style="color:#F5A623;text-decoration:underline;">${m.nombre}</a></h2>
           <div class="apagada">🔌 MAQUINA APAGADA</div>
         </div>`;
         container.innerHTML += cardHTML;
@@ -61,7 +56,7 @@ async function loadData() {
       // 🟥 Sin trabajo cargado
       if (m.estado === "SIN TRABAJO CARGADO") {
         cardHTML += `
-          <h2><a href="${url}" style="color:#F5A623;text-decoration:underline;">${m.nombre}</a></h2>
+          <h2><a href="${machineUrl}" style="color:#F5A623;text-decoration:underline;">${m.nombre}</a></h2>
           <div class="sin-trabajo">🚫 SIN TRABAJO CARGADO</div>
         </div>`;
         container.innerHTML += cardHTML;
@@ -74,7 +69,7 @@ async function loadData() {
       // 🟡 Tarjeta normal
       cardHTML += `
         <div class="estado ${estadoClass}">${m.estado}</div>
-        <h2><a href="${url}" style="color:#F5A623;text-decoration:underline;">${m.nombre}</a></h2>
+        <h2><a href="${machineUrl}" style="color:#F5A623;text-decoration:underline;">${m.nombre}</a></h2>
 
         <div class="data-row"><span class="data-label">Cantidad Fabricada:</span><span class="data-value">${m.cantidad}</span></div>
         <div class="data-row"><span class="data-label">Cambios:</span><span class="data-value">${m.Trabajos}</span></div>
@@ -203,7 +198,7 @@ setInterval(loadData, 5000);     // refresca máquinas
       if (_ssRemaining <= 0) {
         clearInterval(_ssTimer);
         sessionStorage.setItem(IDX_KEY, String(nextIdx));
-        window.location.href = machineUrl(nextMach.id);
+        window.location.href = `/mach${nextMach.id}`;
       }
     }, 1000);
   }
@@ -220,7 +215,7 @@ setInterval(loadData, 5000);     // refresca máquinas
     sessionStorage.setItem(MACH_KEY, JSON.stringify(machines));
     sessionStorage.setItem(IDX_KEY,  "0");
     // Navigate immediately to first machine
-    window.location.href = machineUrl(machines[0].id);
+    window.location.href = `/mach${machines[0].id}`;
   }
 
   // ── Restore if we came back from a machine page with slideshow still on ──
