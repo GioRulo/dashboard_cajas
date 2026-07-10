@@ -96,6 +96,7 @@ html, body {
 .progreso-pct { font-size: 0.7vw; color: var(--green); font-weight: 700; text-align: right; }
 
 .tiempo-restante { color: var(--txt); }
+.hdr-velreal { color: var(--green); }
 
 .hdr-right {
   margin-left: auto;

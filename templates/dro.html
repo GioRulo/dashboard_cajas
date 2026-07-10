@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DRO · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=5">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=6">
 </head>
 <body>
   <div class="board">
@@ -47,6 +47,12 @@
         <div class="hdr-label">TIEMPO RESTANTE</div>
         <div class="hdr-big tiempo-restante" id="hdrRestante">—</div>
         <div class="hdr-mini">para completar orden</div>
+      </div>
+
+      <div class="hdr-card">
+        <div class="hdr-label">VELOCIDAD REAL</div>
+        <div class="hdr-big hdr-velreal" id="hdrVelReal">—</div>
+        <div class="hdr-mini">piezas/hora</div>
       </div>
 
       <div class="hdr-right">
@@ -245,6 +251,6 @@
     window.DRO_ID = {{ machine.id }};
     window.AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
   </script>
-  <script src="{{ url_for('static', filename='js/dro.js') }}?v=5"></script>
+  <script src="{{ url_for('static', filename='js/dro.js') }}?v=6"></script>
 </body>
 </html>

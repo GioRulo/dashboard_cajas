@@ -230,6 +230,7 @@
     const velAct = safeNum(m.velocidadActualRaw);
     const velMeta = safeNum(m.velocidadObjetivoRaw);
     const cumplVel = safeNum(m.cumplimientoVelocidad);
+    $("hdrVelReal").textContent = velAct != null ? fmtInt(velAct) : "—";
     $("velActual").textContent = fmtInt(velAct);
     $("velMeta").textContent = fmtInt(velMeta);
     const cumplEl = $("velCumpl");
