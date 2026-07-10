@@ -2373,6 +2373,24 @@ def dro():
     return render_template("dro.html", machine=machine, ai_enabled=_ai_enabled())
 
 
+@app.route("/miniline")
+def miniline():
+    machines = get_machines_from_db()
+    machine = next((m for m in machines if m["id"] == 1), None)
+    if not machine:
+        return "Máquina no encontrada", 404
+    return render_template("miniline.html", machine=machine, ai_enabled=_ai_enabled())
+
+
+@app.route("/midline")
+def midline():
+    machines = get_machines_from_db()
+    machine = next((m for m in machines if m["id"] == 2), None)
+    if not machine:
+        return "Máquina no encontrada", 404
+    return render_template("midline.html", machine=machine, ai_enabled=_ai_enabled())
+
+
 @app.route("/api/data")
 def api_data():
     with CACHE_LOCK:

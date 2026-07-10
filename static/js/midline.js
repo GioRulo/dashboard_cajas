@@ -1,0 +1,364 @@
+(function () {
+  const MID = window.MIDLINE_ID || 2;
+  const POLL_MS = 4000;
+
+  const $ = (id) => document.getElementById(id);
+
+  function safeNum(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+  function parseIntComma(v) {
+    if (v == null) return null;
+    const n = parseInt(String(v).replace(/,/g, ""), 10);
+    return Number.isFinite(n) ? n : null;
+  }
+  function fmtInt(n) {
+    return n == null ? "—" : n.toLocaleString("en-US");
+  }
+  function fmtPct(n) {
+    return n == null ? "—" : n.toFixed(1) + "%";
+  }
+  function secToMMSS(s) {
+    if (s == null || s < 0) s = 0;
+    const m = Math.floor(s / 60);
+    const ss = Math.floor(s % 60);
+    return String(m).padStart(2, "0") + ":" + String(ss).padStart(2, "0");
+  }
+  function secToMin(s) {
+    return Math.round((s || 0) / 60);
+  }
+  function kpiClass(v, goodAt, warnAt) {
+    if (v == null) return "";
+    if (v >= goodAt) return "good";
+    if (v >= warnAt) return "warn";
+    return "bad";
+  }
+
+  /* ---------- reloj ---------- */
+  function tickClock() {
+    const now = new Date();
+    $("hdrHora").textContent = now.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+    $("hdrFecha").textContent = now.toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" });
+  }
+  setInterval(tickClock, 1000);
+  tickClock();
+
+  /* ---------- historial cliente para gráficas ---------- */
+  const velHistory = [];   // muestras de velocidad
+  const planHistory = [];  // { actual, meta } acumulado
+  const MAX_SAMPLES = 40;
+
+  function renderVelChart(meta) {
+    const wrap = $("velChart");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    const samples = velHistory.slice(-14);
+    const max = Math.max(meta || 0, ...samples, 1);
+    samples.forEach((v) => {
+      const bar = document.createElement("div");
+      bar.className = "vel-bar";
+      const pct = Math.max(4, (v / max) * 100);
+      bar.style.height = pct + "%";
+      if (meta > 0) {
+        const r = v / meta;
+        if (r < 0.7) bar.classList.add("low");
+        else if (r < 0.95) bar.classList.add("mid");
+      }
+      wrap.appendChild(bar);
+    });
+  }
+
+  function renderPlanChart() {
+    const svg = $("planChart");
+    if (!svg || planHistory.length < 2) return;
+    const W = 400, H = 90, PAD = 4;
+    const pts = planHistory.slice(-MAX_SAMPLES);
+    const maxY = Math.max(...pts.map((p) => Math.max(p.actual, p.meta)), 1);
+    const x = (i) => PAD + (i / (pts.length - 1)) * (W - 2 * PAD);
+    const y = (v) => H - PAD - (v / maxY) * (H - 2 * PAD);
+    const line = (key) => pts.map((p, i) => `${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(" ");
+    svg.innerHTML =
+      `<polyline points="${line("meta")}" fill="none" stroke="#8b95a5" stroke-width="1.5" stroke-dasharray="4 3"/>` +
+      `<polyline points="${line("actual")}" fill="none" stroke="#2ee56b" stroke-width="2"/>`;
+  }
+
+  /* ---------- alertas derivadas ---------- */
+  function buildAlertas(m) {
+    const alertas = [];
+    const hora = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+
+    const cumpl = safeNum(m.cumplimientoVelocidad);
+    if (m.estado === "Corriendo" && cumpl != null && cumpl < 95) {
+      alertas.push({
+        nivel: cumpl < 70 ? "rojo" : "amarillo",
+        titulo: `Velocidad ${cumpl.toFixed(0)}% de la meta`,
+        sub: hora,
+      });
+    }
+    const mpAct = safeNum(m.microparosActual);
+    const mpP75 = safeNum(m.microparosP75);
+    if (mpAct != null && mpP75 != null && mpP75 > 0 && mpAct > mpP75) {
+      alertas.push({
+        nivel: "rojo",
+        titulo: `Microparos: ${mpAct} (meta ${mpP75})`,
+        sub: hora,
+      });
+    }
+    if (m.estado && m.estado !== "Corriendo") {
+      alertas.push({
+        nivel: "amarillo",
+        titulo: `Máquina en paro: ${m.estado}`,
+        sub: hora,
+      });
+    }
+    return alertas.slice(0, 3);
+  }
+
+  function renderAlertas(alertas) {
+    const list = $("alertasList");
+    const count = $("alertasCount");
+    count.textContent = alertas.length;
+    if (!alertas.length) {
+      list.innerHTML = '<div class="alerta-empty">Sin alertas activas</div>';
+      return;
+    }
+    list.innerHTML = alertas
+      .map(
+        (a) =>
+          `<div class="alerta-item">
+             <div class="alerta-ico ${a.nivel}">${a.nivel === "rojo" ? "!" : "⚠"}</div>
+             <div class="alerta-txt">${a.titulo}<small>${a.sub}</small></div>
+           </div>`
+      )
+      .join("");
+  }
+
+  /* ---------- render principal ---------- */
+  function render(m) {
+    /* header */
+    const corriendo = m.estado === "Corriendo";
+    const estadoText = $("estadoText");
+    estadoText.textContent = corriendo ? "PRODUCIENDO" : (m.estado || "PARADA").toUpperCase();
+    estadoText.classList.toggle("stopped", !corriendo);
+    $("estadoIcon").classList.toggle("stopped", !corriendo);
+    $("estadoIcon").textContent = corriendo ? "▶" : "⏸";
+    $("estadoDesde").textContent = m.horaInicio ? "Turno desde: " + m.horaInicio : "";
+
+    $("hdrParte").textContent = m.partActual || "—";
+    $("hdrOrden").textContent = m.idTrabajoActual || "—";
+
+    const fab = parseIntComma(m.cantidadCorrida);
+    const pedido = parseIntComma(m.cantidadPedido);
+    if (fab != null && pedido != null && pedido > 0) {
+      $("hdrProgreso").textContent = `${fmtInt(fab)} / ${fmtInt(pedido)}`;
+      const pct = Math.min(100, (fab / pedido) * 100);
+      $("progresoFill").style.width = pct + "%";
+      $("progresoPct").textContent = pct.toFixed(0) + "%";
+    } else {
+      $("hdrProgreso").textContent = "—";
+      $("progresoFill").style.width = "0%";
+      $("progresoPct").textContent = "";
+    }
+
+    /* tiempo restante: piezas faltantes / velocidad rolling */
+    const velRoll = safeNum(m.velocidadRolling) || safeNum(m.velocidadActualRaw);
+    if (fab != null && pedido != null && velRoll && velRoll > 0) {
+      const faltan = Math.max(0, pedido - fab);
+      const horas = faltan / velRoll;
+      const totMin = Math.round(horas * 60);
+      const hh = Math.floor(totMin / 60);
+      const mm = totMin % 60;
+      $("hdrRestante").textContent = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+    } else {
+      $("hdrRestante").textContent = "--:--";
+    }
+
+    /* KPIs */
+    const oee = safeNum(m.oee), disp = safeNum(m.disponibilidad),
+          rend = safeNum(m.rendimiento), cal = safeNum(m.calidad);
+    $("oeeVal").textContent = fmtPct(oee);
+    $("oeeVal").className = "kpi-val " + kpiClass(oee, 75, 55);
+    $("dispVal").textContent = fmtPct(disp);
+    $("dispVal").className = "kpi-val " + kpiClass(disp, 85, 65);
+    $("rendVal").textContent = fmtPct(rend);
+    $("rendVal").className = "kpi-val " + kpiClass(rend, 85, 65);
+    $("calVal").textContent = fmtPct(cal);
+    $("calVal").className = "kpi-val " + kpiClass(cal, 98, 90);
+
+    /* Cumplimiento del plan (piezas teóricas del turno vs producción del turno) */
+    const metaPzas = safeNum(m.piezasTeoricasAhora);
+    const fabTurno = parseIntComma(m.cantidadTurno);
+    $("planMeta").textContent = fmtInt(metaPzas);
+    $("planActual").textContent = fmtInt(fabTurno);
+    const planBadge = $("planBadge");
+    if (metaPzas != null && metaPzas > 0 && fabTurno != null) {
+      const dif = fabTurno - metaPzas;
+      const el = $("planDif");
+      el.textContent = (dif > 0 ? "+" : "") + fmtInt(dif);
+      el.className = "plan-val " + (dif < 0 ? "neg" : "pos");
+      const difPct = Math.abs(dif / metaPzas) * 100;
+      planBadge.textContent = (dif < 0 ? "▼ ATRASADO " : "▲ ADELANTADO ") + difPct.toFixed(0) + "%";
+      planBadge.className = "plan-badge " + (dif < 0 ? "atrasado" : "adelantado");
+      planHistory.push({ actual: fabTurno, meta: metaPzas });
+      if (planHistory.length > MAX_SAMPLES) planHistory.shift();
+      renderPlanChart();
+    } else {
+      $("planDif").textContent = "—";
+      planBadge.textContent = "";
+      planBadge.className = "plan-badge";
+    }
+
+    /* Velocidad */
+    const velAct = safeNum(m.velocidadActualRaw);
+    const velMeta = safeNum(m.velocidadObjetivoRaw);
+    const cumplVel = safeNum(m.cumplimientoVelocidad);
+    $("velActual").textContent = fmtInt(velAct);
+    $("velMeta").textContent = fmtInt(velMeta);
+    const cumplEl = $("velCumpl");
+    cumplEl.textContent = fmtPct(cumplVel);
+    cumplEl.className = "vel-val " + kpiClass(cumplVel, 95, 75);
+    const deltaEl = $("velDelta");
+    if (velAct != null && velMeta != null) {
+      const d = velAct - velMeta;
+      deltaEl.textContent = (d >= 0 ? "▲ +" : "▼ ") + fmtInt(d) + " pzas/hr";
+      deltaEl.className = "vel-delta " + (d >= 0 ? "pos" : "neg");
+    } else {
+      deltaEl.textContent = "";
+    }
+    if (velAct != null && corriendo) {
+      velHistory.push(velAct);
+      if (velHistory.length > MAX_SAMPLES) velHistory.shift();
+    }
+    renderVelChart(velMeta || 0);
+
+    /* Frecuencia de paros: 1 paro cada X minutos = 60 / pph */
+    const pphAct = safeNum(m.parosPorHoraActual);
+    const pphP75 = safeNum(m.parosPorHoraP75);
+    $("parosActualMin").textContent = pphAct && pphAct > 0 ? (60 / pphAct).toFixed(1) : "—";
+    $("parosMetaMin").textContent = pphP75 && pphP75 > 0 ? (60 / pphP75).toFixed(1) : "—";
+    const compEl = $("parosComp");
+    const compSub = $("parosCompSub");
+    if (pphAct != null && pphP75 != null && pphP75 > 0 && pphAct > 0) {
+      const mejora = ((pphP75 - pphAct) / pphP75) * 100;
+      compEl.textContent = (mejora >= 0 ? "▲ " : "▼ ") + Math.abs(mejora).toFixed(0) + "%";
+      compEl.className = "paros-comp " + (mejora >= 0 ? "pos" : "neg");
+      compSub.textContent = mejora >= 0 ? "mejor que P75" : "peor que P75";
+    } else {
+      compEl.textContent = "—";
+      compEl.className = "paros-comp";
+      compSub.textContent = "";
+    }
+
+    /* Tiempo perdido hoy */
+    const microSeg = safeNum(m.tiempoMicroparosActualSeg) || 0;
+    const setupSeg = safeNum(m.cambioAjusteCorridaSeg) || 0;
+    const muertoParts = String(m.tiempoMuerto || "00:00:00").split(":").map(Number);
+    const muertoSeg = (muertoParts[0] || 0) * 3600 + (muertoParts[1] || 0) * 60 + (muertoParts[2] || 0);
+    const otrosSeg = Math.max(0, muertoSeg - microSeg - setupSeg);
+    const totalSeg = microSeg + setupSeg + otrosSeg;
+
+    $("perdidoTotal").textContent = secToMin(totalSeg);
+    $("plMicro").textContent = secToMin(microSeg) + " min";
+    $("plSetup").textContent = secToMin(setupSeg) + " min";
+    $("plOtros").textContent = secToMin(otrosSeg) + " min";
+    const pct = (s) => (totalSeg > 0 ? Math.round((s / totalSeg) * 100) + "%" : "0%");
+    $("plMicroPct").textContent = pct(microSeg);
+    $("plSetupPct").textContent = pct(setupSeg);
+    $("plOtrosPct").textContent = pct(otrosSeg);
+
+    const donut = $("perdidoDonut");
+    if (totalSeg > 0) {
+      const a1 = (microSeg / totalSeg) * 360;
+      const a2 = a1 + (setupSeg / totalSeg) * 360;
+      donut.style.background =
+        `conic-gradient(#ff4d4d 0deg ${a1}deg, #ffb020 ${a1}deg ${a2}deg, #3ea6ff ${a2}deg 360deg)`;
+    } else {
+      donut.style.background = "conic-gradient(#333 0deg 360deg)";
+    }
+
+    /* Microparos */
+    const mpAct = safeNum(m.microparosActual);
+    const mpP75 = safeNum(m.microparosP75);
+    $("microHoy").textContent = mpAct != null ? mpAct : "—";
+    $("microObj").textContent = mpP75 != null ? mpP75 : "—";
+    const check = $("microCheck");
+    const statusTxt = $("microStatusTxt");
+    const statusSub = $("microStatusSub");
+    if (mpAct != null && mpP75 != null) {
+      const ok = mpAct <= mpP75;
+      check.textContent = ok ? "✔" : "✕";
+      check.className = "micro-check" + (ok ? "" : " bad");
+      statusTxt.textContent = ok ? "EXCELENTE" : "EXCEDIDO";
+      statusTxt.className = "micro-status-txt " + (ok ? "good" : "bad");
+      const dif = Math.abs(mpP75 - mpAct);
+      statusSub.textContent = ok ? `${dif} menos que el P75` : `${dif} más que el P75`;
+    } else {
+      check.textContent = "—";
+      statusTxt.textContent = "—";
+      statusSub.textContent = "";
+    }
+    $("microTiempo").textContent = m.tiempoMicroparosActual || "—";
+    const prom = mpAct && mpAct > 0 ? secToMMSS(microSeg / mpAct) : "—";
+    $("microProm").textContent = prom === "—" ? prom : "00:" + prom;
+
+    /* Setup */
+    const setActSeg = safeNum(m.cambioAjusteCorridaSeg);
+    const setP75Seg = safeNum(m.cambioAjusteP75Seg);
+    $("setupActual").textContent = setActSeg != null ? secToMMSS(setActSeg) : "—";
+    $("setupMeta").textContent = setP75Seg != null ? secToMMSS(setP75Seg) : "—";
+    const sCheck = $("setupCheck");
+    const sDelta = $("setupDelta");
+    const sSub = $("setupDeltaSub");
+    if (setActSeg != null && setP75Seg != null && setP75Seg > 0) {
+      const d = setP75Seg - setActSeg; // positivo = mejor
+      const ok = d >= 0;
+      sCheck.textContent = ok ? "✔" : "✕";
+      sCheck.className = "setup-check" + (ok ? "" : " bad");
+      sDelta.textContent = secToMMSS(Math.abs(d));
+      sDelta.className = "setup-delta " + (ok ? "good" : "bad");
+      sSub.textContent = ok ? "mejor" : "más que P75";
+    } else {
+      sCheck.textContent = "—";
+      sDelta.textContent = "—";
+      sDelta.className = "setup-delta";
+      sSub.textContent = "";
+    }
+    $("setupAjuste").textContent = m.ajusteCorridaFmt || "—";
+
+    /* Alertas */
+    renderAlertas(buildAlertas(m));
+  }
+
+  /* ---------- fetch loops ---------- */
+  async function poll() {
+    try {
+      const res = await fetch(`/api/machine/${MID}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const m = await res.json();
+      if (m && !m.error) render(m);
+    } catch (e) {
+      console.error("Error al cargar datos de trasline:", e);
+    }
+  }
+
+  async function pollAI() {
+    if (!window.AI_ENABLED) return;
+    try {
+      const res = await fetch(`/api/ai/machine/${MID}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.enabled) {
+        document.getElementById("iaPanel").style.display = "none";
+        return;
+      }
+      const txt = (data.text || "").trim();
+      $("iaText").textContent = txt || "IA: sin mensaje aún...";
+    } catch (e) { /* silencioso */ }
+  }
+
+  poll();
+  pollAI();
+  setInterval(poll, POLL_MS);
+  setInterval(pollAI, 15000);
+})();
