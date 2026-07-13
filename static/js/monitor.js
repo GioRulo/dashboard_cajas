@@ -247,7 +247,7 @@
     }
 
     /* Velocidad */
-    const velAct = safeNum(m.velocidadActualRaw);
+    const velAct = safeNum(m.velocidadPromedioCorridaRaw);
     const velMeta = safeNum(m.velocidadObjetivoRaw);
     const cumplVel = safeNum(m.cumplimientoVelocidad);
     const velPlc = safeNum(m.velocidadMaquina);
