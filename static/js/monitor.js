@@ -250,7 +250,8 @@
     const velAct = safeNum(m.velocidadActualRaw);
     const velMeta = safeNum(m.velocidadObjetivoRaw);
     const cumplVel = safeNum(m.cumplimientoVelocidad);
-    $("hdrVelReal").textContent = velAct != null ? fmtInt(velAct) : "—";
+    const velPlc = safeNum(m.velocidadMaquina);
+    $("hdrVelReal").textContent = velPlc != null ? fmtInt(Math.round(velPlc)) : "—";
     $("velActual").textContent = fmtInt(velAct);
     $("velMeta").textContent = fmtInt(velMeta);
     const cumplEl = $("velCumpl");
