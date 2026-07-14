@@ -440,3 +440,96 @@ html, body {
 .alerta-txt { flex: 1; }
 .alerta-txt small { display: block; color: var(--dim); font-size: 0.6vw; }
 .alerta-empty { color: var(--dim); font-size: 0.75vw; padding: 1vh 0.5vw; }
+
+/* ============ MOBILE ============ */
+@media (max-width: 820px) {
+  html, body { overflow: auto; height: auto; }
+  .board {
+    height: auto;
+    min-height: 100vh;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  /* Header: stack cards in a 2-col grid */
+  .hdr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex: none;
+  }
+  .hdr-brand { grid-column: 1 / -1; min-width: 0; padding-right: 0; flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hdr-name { font-size: 26px; }
+  .hdr-sub { font-size: 12px; }
+  .hdr-sub span { font-size: 16px; }
+  .machine-filter { margin-top: 0; margin-left: auto; font-size: 14px; padding: 6px 10px; border-radius: 6px; }
+  .hdr-card { min-width: 0; border-radius: 8px; padding: 10px 12px; }
+  .hdr-estado { grid-column: 1 / -1; gap: 12px; }
+  .estado-icon { width: 44px; height: 44px; border-width: 3px; font-size: 20px; }
+  .estado-text { font-size: 20px; }
+  .estado-desde { font-size: 11px; }
+  .hdr-label { font-size: 10px; }
+  .hdr-big { font-size: 20px; }
+  .hdr-mini { font-size: 10px; }
+  .hdr-progreso { min-width: 0; }
+  .progreso-bar { height: 8px; border-radius: 8px; margin-top: 4px; }
+  .progreso-pct { font-size: 11px; }
+  .hdr-right { grid-column: 1 / -1; margin-left: 0; flex-direction: row; align-items: baseline; gap: 10px; min-width: 0; }
+  .hdr-clock { font-size: 18px; }
+  .hdr-date { font-size: 12px; }
+
+  /* KPI: 2 columns */
+  .kpi-row { grid-template-columns: 1fr 1fr; gap: 8px; flex: none; }
+  .kpi-card { border-radius: 8px; padding: 10px 12px; }
+  .kpi-head { font-size: 11px; }
+  .kpi-val { font-size: 28px; }
+
+  /* Panels: single column */
+  .panel-row { grid-template-columns: 1fr; gap: 10px; flex: none; }
+  .panel { border-radius: 10px; }
+  .panel-title { font-size: 13px; padding: 10px 12px; gap: 6px; }
+
+  .plan-grid, .vel-grid, .paros-grid, .micro-grid, .setup-grid { gap: 6px; padding: 12px 12px 6px; }
+  .plan-label, .vel-label, .paros-label, .micro-label, .setup-label { font-size: 10px; }
+  .plan-val, .vel-val { font-size: 22px; }
+  .plan-unit, .vel-unit, .paros-unit, .micro-unit, .setup-unit { font-size: 10px; }
+  .plan-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+  .plan-chart-wrap { padding: 0 12px 10px; }
+  .plan-legend { font-size: 10px; gap: 12px; }
+  #planChart { min-height: 90px; }
+  .vel-delta { font-size: 11px; }
+  .vel-chart { margin: 0 12px 10px; min-height: 70px; gap: 2px; }
+  .paros-mini { font-size: 11px; }
+  .paros-val { font-size: 26px; }
+  .paros-comp { font-size: 24px; }
+  .paros-comp-sub { font-size: 11px; }
+  .paros-foot { font-size: 10px; padding-bottom: 10px; }
+
+  .perdido-wrap { gap: 14px; padding: 12px; }
+  .donut { width: 90px; height: 90px; }
+  .donut-center { width: 58px; height: 58px; font-size: 15px; }
+  .donut-center small { font-size: 9px; }
+  .pl-row { font-size: 13px; gap: 6px; }
+  .pl-dot { width: 8px; height: 8px; }
+  .pl-pct { min-width: 34px; }
+  .perdido-foot { font-size: 10px; }
+
+  .micro-val { font-size: 26px; }
+  .micro-check, .setup-check { width: 30px; height: 30px; font-size: 16px; }
+  .micro-status-txt { font-size: 13px; }
+  .micro-status-sub { font-size: 10px; }
+  .micro-foot, .setup-foot { font-size: 11px; padding: 8px 12px; flex-wrap: wrap; gap: 4px; }
+  .setup-val { font-size: 24px; }
+  .setup-delta { font-size: 18px; }
+  .setup-delta-sub { font-size: 10px; }
+
+  /* Bottom: stacked */
+  .bottom-row { grid-template-columns: 1fr; gap: 10px; flex: none; }
+  .ia-panel .ia-text { font-size: 13px; padding: 10px 12px; -webkit-line-clamp: 6; }
+  .alertas-count { font-size: 11px; min-width: 18px; height: 18px; }
+  .alertas-list { padding: 8px 10px; gap: 6px; overflow: visible; }
+  .alerta-item { font-size: 12px; gap: 8px; border-radius: 6px; padding: 6px 8px; }
+  .alerta-ico { width: 20px; height: 20px; font-size: 11px; }
+  .alerta-txt small { font-size: 10px; }
+  .alerta-empty { font-size: 12px; padding: 8px 6px; }
+}
