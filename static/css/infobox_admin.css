@@ -262,3 +262,73 @@ input[type="checkbox"]{
   padding:50px 0;
   font-size:15px;
 }
+
+/* ===== MÁQUINAS ===== */
+.maquinas-list{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  max-width:520px;
+}
+.maq-row{
+  display:flex;
+  align-items:center;
+  gap:18px;
+  background:#1E1E1E;
+  border:2px solid #2A2A2A;
+  border-radius:14px;
+  padding:14px 20px;
+}
+.maq-name{
+  font-size:16px;
+  font-weight:900;
+  flex:1;
+  color:#fff;
+}
+.maq-hint{
+  font-size:12px;
+  color:rgba(255,255,255,0.4);
+  min-width:130px;
+  text-align:right;
+}
+
+/* Toggle switch */
+.toggle-wrap{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  cursor:pointer;
+  flex-shrink:0;
+}
+.toggle-wrap input{
+  opacity:0;
+  width:0;
+  height:0;
+  position:absolute;
+}
+.toggle-slider{
+  display:inline-block;
+  width:52px;
+  height:28px;
+  background:#333;
+  border-radius:14px;
+  transition:background .25s;
+  position:relative;
+}
+.toggle-slider::after{
+  content:"";
+  position:absolute;
+  top:4px;
+  left:4px;
+  width:20px;
+  height:20px;
+  background:#fff;
+  border-radius:50%;
+  transition:transform .25s;
+}
+.toggle-wrap input:checked + .toggle-slider{
+  background:#F5A623;
+}
+.toggle-wrap input:checked + .toggle-slider::after{
+  transform:translateX(24px);
+}

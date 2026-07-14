@@ -284,7 +284,89 @@ function initUploadZone(){
 // ==========================================
 //  INIT
 // ==========================================
+// ==========================================
+//  MÁQUINAS HABILITADAS
+// ==========================================
+let _maquinasData = [];
+
+function setMaquinasStatus(msg, bad=false){
+  const s = qs("#statusMaquinas");
+  if(!s) return;
+  s.textContent = msg;
+  s.classList.toggle("bad", !!bad);
+}
+
+async function loadMaquinas(){
+  setMaquinasStatus("Cargando…");
+  try {
+    const data = await fetchJSON("/api/infobox/admin/machines");
+    _maquinasData = data.machines || [];
+    renderMaquinas();
+    setMaquinasStatus("Listo");
+  } catch(e){
+    setMaquinasStatus(e.message, true);
+  }
+}
+
+function renderMaquinas(){
+  const list = qs("#maquinasList");
+  if(!list) return;
+  list.innerHTML = "";
+  _maquinasData.forEach((m, i) => {
+    const row = el("div", "maq-row");
+
+    const label = el("span", "maq-name");
+    label.textContent = m.nombre;
+
+    const togWrap = el("label", "toggle-wrap");
+    const inp = el("input");
+    inp.type = "checkbox";
+    inp.checked = !!m.enabled;
+    inp.addEventListener("change", () => { _maquinasData[i].enabled = inp.checked; });
+    const slider = el("span", "toggle-slider");
+    togWrap.appendChild(inp);
+    togWrap.appendChild(slider);
+
+    const hint = el("span", "maq-hint");
+    hint.textContent = m.enabled ? "Visible en carrusel" : "Oculta del carrusel";
+    inp.addEventListener("change", () => {
+      hint.textContent = inp.checked ? "Visible en carrusel" : "Oculta del carrusel";
+    });
+
+    row.appendChild(label);
+    row.appendChild(togWrap);
+    row.appendChild(hint);
+    list.appendChild(row);
+  });
+}
+
+async function saveMaquinas(){
+  setMaquinasStatus("Guardando…");
+  try {
+    await fetchJSON("/api/infobox/admin/machines", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ machines: _maquinasData })
+    });
+    setMaquinasStatus("Guardado ✅");
+  } catch(e){
+    setMaquinasStatus(e.message, true);
+  }
+}
+
+qs("#btnSaveMaquinas").onclick = () => saveMaquinas();
+
+// ==========================================
+//  INIT
+// ==========================================
 initTabs();
 buildMachineTabs();
 initUploadZone();
 loadTicker().catch(e => setStatus(e.message, true));
+
+// Hook tab click for Maquinas
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if(btn.dataset.tab === "Maquinas") loadMaquinas();
+  });
+});

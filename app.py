@@ -91,6 +91,7 @@ MACHINES_MEDIA_DIR = os.path.join(UPLOADS_DIR, "machines")
 
 DATA_DIR = os.path.join(BASE_DIR, "data")
 TICKER_CSV = os.path.join(DATA_DIR, "ticker.csv")
+MACHINES_CFG_JSON = os.path.join(DATA_DIR, "infobox_machines.json")
 
 os.makedirs(MACHINES_MEDIA_DIR, exist_ok=True)
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -2325,6 +2326,29 @@ def _admin_logged_in():
     return session.get("infobox_admin") is True
 
 
+# ---------- Machines enabled/disabled config ----------
+_machines_cfg_lock = threading.Lock()
+
+
+def _read_machines_cfg() -> dict:
+    """Returns {machine_id_str: bool} — True = enabled (default)."""
+    try:
+        if os.path.exists(MACHINES_CFG_JSON):
+            with open(MACHINES_CFG_JSON, "r", encoding="utf-8") as f:
+                return json.load(f)
+    except Exception:
+        pass
+    return {}
+
+
+def _write_machines_cfg(cfg: dict):
+    with _machines_cfg_lock:
+        tmp = MACHINES_CFG_JSON + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+        os.replace(tmp, MACHINES_CFG_JSON)
+
+
 def _require_admin():
     if not _admin_logged_in():
         return redirect(url_for("infobox_admin_login"))
@@ -2465,9 +2489,14 @@ def api_status():
 @app.route("/api/machines")
 def api_machines():
     machines = get_machines_from_db()
+    cfg = _read_machines_cfg()
+    result = []
     for m in machines:
         ensure_machine_media_folder(m["id"])
-    return jsonify({"machines": machines})
+        # default enabled=True; only False when explicitly set to false
+        if cfg.get(str(m["id"]), True) is not False:
+            result.append(m)
+    return jsonify({"machines": result})
 
 
 @app.get("/media/machines/<int:machine_id>/<path:filename>")
@@ -2615,6 +2644,39 @@ def infobox_admin_save_ticker():
 
     _write_ticker_all(items)
     return jsonify({"ok": True, "items": _read_ticker_all()})
+
+
+# ----- Admin: Máquinas habilitadas/deshabilitadas -----
+
+@app.get("/api/infobox/admin/machines")
+def admin_machines_get():
+    if not _admin_logged_in():
+        return jsonify({"error": "No autorizado"}), 401
+    all_machines = get_machines_from_db()
+    cfg = _read_machines_cfg()
+    result = []
+    for m in all_machines:
+        result.append({
+            "id": m["id"],
+            "nombre": m["nombre"],
+            "enabled": cfg.get(str(m["id"]), True) is not False
+        })
+    return jsonify({"machines": result})
+
+
+@app.post("/api/infobox/admin/machines")
+def admin_machines_save():
+    if not _admin_logged_in():
+        return jsonify({"error": "No autorizado"}), 401
+    data = request.get_json(silent=True) or {}
+    machines = data.get("machines") or []
+    cfg = {}
+    for item in machines:
+        mid = str(item.get("id", ""))
+        if mid:
+            cfg[mid] = bool(item.get("enabled", True))
+    _write_machines_cfg(cfg)
+    return jsonify({"ok": True})
 
 
 # ----- Admin: Medios por Máquina -----

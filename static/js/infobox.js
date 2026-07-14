@@ -146,7 +146,7 @@ async function loadMachine(m) {
   // ---- Donuts ----
   renderDonut("d_oee", "OEE", d?.oee);
   renderDonut("d_disp", "Disp", d?.disponibilidad);
-  renderDonut("d_rend", "Rend", d?.rendimiento);
+  renderDonut("d_rend", "Eficiencia", d?.rendimiento);
   renderDonut("d_cal", "Calidad", d?.calidad);
 
   // ---- Media local ----

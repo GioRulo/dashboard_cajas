@@ -17,6 +17,7 @@
   <div class="tab-bar">
     <button class="tab-btn active" data-tab="Ticker">📢 Anuncios</button>
     <button class="tab-btn" data-tab="Media">🖼 Medios por Máquina</button>
+    <button class="tab-btn" data-tab="Maquinas">⚙ Máquinas</button>
   </div>
 
   <main class="wrap">
@@ -64,6 +65,15 @@
 
       <div class="media-grid" id="mediaGrid"></div>
 
+    </div>
+
+    <!-- ===== PANEL MÁQUINAS ===== -->
+    <div id="panelMaquinas" class="tab-panel" style="display:none">
+      <div class="toolbar">
+        <button id="btnSaveMaquinas" class="primary">Guardar</button>
+        <span id="statusMaquinas" class="status">Listo</span>
+      </div>
+      <div class="maquinas-list" id="maquinasList">Cargando…</div>
     </div>
 
   </main>
