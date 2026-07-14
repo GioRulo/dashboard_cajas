@@ -189,10 +189,15 @@ async function rotateMachine(){
   }
 
   const m = machines[machineIndex];
-  const holdSec = await loadMachine(m);
-
-  // programa el siguiente cambio según N medias
-  scheduleNextMachine(holdSec);
+  try {
+    const holdSec = await loadMachine(m);
+    scheduleNextMachine(holdSec);
+  } catch(err) {
+    console.error("[InfoBox] Error cargando máquina", m?.id, err);
+    document.getElementById("machineSub").textContent = `Error: ${err.message} — reintentando…`;
+    // siempre reprograma para no quedarse pasmado
+    scheduleNextMachine(cfg.machineRotateSeconds || 25);
+  }
 }
 
 /* ---------- TICKER ---------- */
