@@ -2232,94 +2232,147 @@ def _admin_key_ok(req) -> bool:
     return k == expected
 
 
-def _ensure_ticker_file():
-    os.makedirs(os.path.dirname(TICKER_CSV), exist_ok=True)
-    if not os.path.exists(TICKER_CSV):
-        with open(TICKER_CSV, "w", newline="", encoding="utf-8") as f:
-            f.write("mensaje,duracion,activo,importancia\n")
+def _ensure_ticker_table(cursor):
+    """Create InfoboxTicker table if it doesn't exist."""
+    cursor.execute("""
+        IF NOT EXISTS (
+            SELECT 1 FROM sys.tables
+            WHERE name = 'InfoboxTicker'
+              AND schema_id = SCHEMA_ID('Administracion')
+        )
+        CREATE TABLE Administracion.InfoboxTicker (
+            id        INT IDENTITY(1,1) PRIMARY KEY,
+            orden     INT           NOT NULL DEFAULT 0,
+            mensaje   NVARCHAR(1000) NOT NULL,
+            duracion  INT           NOT NULL DEFAULT 6,
+            activo    BIT           NOT NULL DEFAULT 1,
+            importancia NVARCHAR(10) NOT NULL DEFAULT 'baja'
+        )
+    """)
 
 
 def _read_ticker_all():
-    _ensure_ticker_file()
-    items = []
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        _ensure_ticker_table(cursor)
+        conn.commit()
+        cursor.execute("""
+            SELECT mensaje, duracion, activo, importancia
+            FROM Administracion.InfoboxTicker
+            ORDER BY orden, id
+        """)
+        items = []
+        for row in cursor.fetchall():
+            msg = (row[0] or "").strip()
+            if not msg:
+                continue
+            try:
+                dur = max(2, int(row[1] or 6))
+            except Exception:
+                dur = 6
+            activo = 1 if row[2] else 0
+            imp = (row[3] or "baja").strip().lower()
+            if imp not in ("baja", "media", "alta"):
+                imp = "baja"
+            items.append({"mensaje": msg, "duracion": dur, "activo": activo, "importancia": imp})
+        conn.close()
 
+        # One-time CSV migration: if DB is empty and CSV has data, import it
+        if not items and os.path.exists(TICKER_CSV):
+            items = _read_ticker_csv_legacy()
+            if items:
+                _write_ticker_all(items)
+
+        return items
+    except Exception as e:
+        # Fallback to CSV while DB is unavailable (e.g. tunnel not up yet)
+        try:
+            return _read_ticker_csv_legacy()
+        except Exception:
+            return []
+
+
+def _read_ticker_csv_legacy():
+    """Read ticker from old CSV file (legacy / fallback only)."""
+    if not os.path.exists(TICKER_CSV):
+        return []
+    items = []
     with open(TICKER_CSV, "r", newline="", encoding="utf-8-sig") as f:
         sample = f.read(4096)
         f.seek(0)
-
         try:
             dialect = csv.Sniffer().sniff(sample, delimiters=",;")
         except Exception:
             class SimpleDialect(csv.excel):
                 delimiter = ","
             dialect = SimpleDialect()
-
         reader = csv.DictReader(f, dialect=dialect)
-
         for row in reader:
             msg = (row.get("mensaje") or "").strip()
-
+            if not msg:
+                continue
             activo_raw = str(row.get("activo", "1")).strip().lower()
             activo = 1 if activo_raw in ("1", "true", "si", "yes", "y") else 0
-
             try:
-                dur = int(str(row.get("duracion", "6")).strip())
+                dur = max(2, int(str(row.get("duracion", "6")).strip()))
             except Exception:
                 dur = 6
-            dur = max(2, dur)
-
             imp = (row.get("importancia") or "baja").strip().lower()
             if imp not in ("baja", "media", "alta"):
                 imp = "baja"
-
-            if not msg:
-                continue
-
-            items.append({
-                "mensaje": msg,
-                "duracion": dur,
-                "activo": activo,
-                "importancia": imp
-            })
-
+            items.append({"mensaje": msg, "duracion": dur, "activo": activo, "importancia": imp})
     return items
 
 
 def _write_ticker_all(items):
-    _ensure_ticker_file()
-
     try:
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        bak = TICKER_CSV + f".bak_{ts}"
-        shutil.copy2(TICKER_CSV, bak)
-    except Exception:
-        pass
-
-    tmp = TICKER_CSV + ".tmp"
-    with open(tmp, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["mensaje", "duracion", "activo", "importancia"])
-        for it in items:
+        conn = get_connection()
+        cursor = conn.cursor()
+        _ensure_ticker_table(cursor)
+        cursor.execute("DELETE FROM Administracion.InfoboxTicker")
+        for i, it in enumerate(items):
             msg = str(it.get("mensaje", "")).strip()
             if not msg:
                 continue
-
             try:
-                dur = int(it.get("duracion", 6))
+                dur = max(2, int(it.get("duracion", 6)))
             except Exception:
                 dur = 6
-            dur = max(2, dur)
-
-            activo = it.get("activo", 1)
-            activo = 1 if str(activo).strip().lower() in ("1", "true", "si", "yes", "y") else 0
-
+            activo = 1 if str(it.get("activo", 1)).strip().lower() in ("1", "true", "si", "yes", "y") else 0
             imp = str(it.get("importancia", "baja")).strip().lower()
             if imp not in ("baja", "media", "alta"):
                 imp = "baja"
-
-            w.writerow([msg, dur, activo, imp])
-
-    os.replace(tmp, TICKER_CSV)
+            cursor.execute(
+                "INSERT INTO Administracion.InfoboxTicker (orden, mensaje, duracion, activo, importancia) VALUES (?, ?, ?, ?, ?)",
+                (i, msg, dur, activo, imp)
+            )
+        conn.commit()
+        conn.close()
+    except Exception:
+        # Fallback: keep writing to CSV so data isn't lost if DB is temporarily down
+        try:
+            os.makedirs(os.path.dirname(TICKER_CSV), exist_ok=True)
+            tmp = TICKER_CSV + ".tmp"
+            with open(tmp, "w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["mensaje", "duracion", "activo", "importancia"])
+                for it in items:
+                    msg = str(it.get("mensaje", "")).strip()
+                    if not msg:
+                        continue
+                    try:
+                        dur = max(2, int(it.get("duracion", 6)))
+                    except Exception:
+                        dur = 6
+                    activo = 1 if str(it.get("activo", 1)).strip().lower() in ("1", "true", "si", "yes", "y") else 0
+                    imp = str(it.get("importancia", "baja")).strip().lower()
+                    if imp not in ("baja", "media", "alta"):
+                        imp = "baja"
+                    w.writerow([msg, dur, activo, imp])
+            os.replace(tmp, TICKER_CSV)
+        except Exception:
+            pass
 
 
 def _admin_logged_in():
@@ -2327,26 +2380,78 @@ def _admin_logged_in():
 
 
 # ---------- Machines enabled/disabled config ----------
-_machines_cfg_lock = threading.Lock()
+
+def _ensure_machines_cfg_table(cursor):
+    cursor.execute("""
+        IF NOT EXISTS (
+            SELECT 1 FROM sys.tables
+            WHERE name = 'InfoboxMachinesCfg'
+              AND schema_id = SCHEMA_ID('Administracion')
+        )
+        CREATE TABLE Administracion.InfoboxMachinesCfg (
+            machine_id INT PRIMARY KEY,
+            enabled    BIT NOT NULL DEFAULT 1
+        )
+    """)
 
 
 def _read_machines_cfg() -> dict:
     """Returns {machine_id_str: bool} — True = enabled (default)."""
     try:
-        if os.path.exists(MACHINES_CFG_JSON):
-            with open(MACHINES_CFG_JSON, "r", encoding="utf-8") as f:
-                return json.load(f)
+        conn = get_connection()
+        cursor = conn.cursor()
+        _ensure_machines_cfg_table(cursor)
+        conn.commit()
+        cursor.execute("SELECT machine_id, enabled FROM Administracion.InfoboxMachinesCfg")
+        result = {str(row[0]): bool(row[1]) for row in cursor.fetchall()}
+        conn.close()
+
+        # One-time JSON migration
+        if not result and os.path.exists(MACHINES_CFG_JSON):
+            try:
+                with open(MACHINES_CFG_JSON, "r", encoding="utf-8") as f:
+                    legacy = json.load(f)
+                if legacy:
+                    _write_machines_cfg({k: bool(v) for k, v in legacy.items()})
+                    return {k: bool(v) for k, v in legacy.items()}
+            except Exception:
+                pass
+
+        return result
     except Exception:
-        pass
-    return {}
+        # Fallback to JSON file if DB is unavailable
+        try:
+            if os.path.exists(MACHINES_CFG_JSON):
+                with open(MACHINES_CFG_JSON, "r", encoding="utf-8") as f:
+                    return json.load(f)
+        except Exception:
+            pass
+        return {}
 
 
 def _write_machines_cfg(cfg: dict):
-    with _machines_cfg_lock:
-        tmp = MACHINES_CFG_JSON + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(cfg, f)
-        os.replace(tmp, MACHINES_CFG_JSON)
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        _ensure_machines_cfg_table(cursor)
+        cursor.execute("DELETE FROM Administracion.InfoboxMachinesCfg")
+        for mid, enabled in cfg.items():
+            cursor.execute(
+                "INSERT INTO Administracion.InfoboxMachinesCfg (machine_id, enabled) VALUES (?, ?)",
+                (int(mid), 1 if enabled else 0)
+            )
+        conn.commit()
+        conn.close()
+    except Exception:
+        # Fallback to JSON file
+        try:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            tmp = MACHINES_CFG_JSON + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(cfg, f)
+            os.replace(tmp, MACHINES_CFG_JSON)
+        except Exception:
+            pass
 
 
 def _require_admin():
