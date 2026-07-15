@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monitor de Producción · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=13">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=14">
   <style>
     html, body { overflow-y: auto !important; height: auto !important; }
     .board { height: auto; min-height: 100vh; overflow: visible; }
@@ -269,6 +269,6 @@
     window.MACHINES = {{ machines | tojson }};
     window.AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
   </script>
-  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=13"></script>
+  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=14"></script>
 </body>
 </html>

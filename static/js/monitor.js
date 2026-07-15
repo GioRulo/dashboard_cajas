@@ -449,16 +449,21 @@
   }
   function monPlanColor(d) {
     if (!d || d.apagada || d.estado === "SIN TRABAJO CARGADO") return "off";
-    const r = (d.avanceTeorico > 0) ? d.avanceReal / d.avanceTeorico : null;
-    if (r == null) return "off";
-    if (r >= 0.97) return "green";
-    if (r >= 0.90) return "amber";
+    const meta = Number(d.piezasTeoricasAhora);
+    const real = Number(String(d.cantidadTurno || "").replace(/,/g, ""));
+    if (!meta || isNaN(real)) return "off";
+    const pct = (real - meta) / meta * 100;
+    if (pct >= -3)  return "green";
+    if (pct >= -10) return "amber";
     return "red";
   }
   function monPlanVal(d) {
-    if (!d || d.avanceReal == null) return "—";
-    const diff = d.avanceReal - (d.avanceTeorico || 0);
-    return (diff >= 0 ? "+" : "") + diff.toFixed(1) + "%";
+    if (!d) return "—";
+    const meta = Number(d.piezasTeoricasAhora);
+    const real = Number(String(d.cantidadTurno || "").replace(/,/g, ""));
+    if (!meta || isNaN(real)) return "—";
+    const pct = (real - meta) / meta * 100;
+    return (pct >= 0 ? "+" : "") + pct.toFixed(1) + "%";
   }
   function monEstadoCls(d) {
     if (!d) return "";

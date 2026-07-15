@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Comparativo de Máquinas</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/comparar.css') }}?v=3">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/comparar.css') }}?v=4">
 </head>
 <body>
   <header class="cmp-header">
@@ -27,6 +27,6 @@
   <script>
     window.MACHINES = {{ machines | tojson }};
   </script>
-  <script src="{{ url_for('static', filename='js/comparar.js') }}?v=3"></script>
+  <script src="{{ url_for('static', filename='js/comparar.js') }}?v=4"></script>
 </body>
 </html>
