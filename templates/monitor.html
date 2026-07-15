@@ -256,19 +256,11 @@
 
   </div>
 
-  <!-- ============ COMPARATIVO DE MÁQUINAS ============ -->
-  <section class="mon-cmp">
-    <div class="mon-cmp-title">📊 COMPARATIVO DE MÁQUINAS</div>
-    <div id="monCmpWrap" class="mon-cmp-wrap">
-      <div class="mon-cmp-loading">Cargando…</div>
-    </div>
-  </section>
-
   <script>
     window.SELECTED_ID = {{ selected_id }};
     window.MACHINES = {{ machines | tojson }};
     window.AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
   </script>
-  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=14"></script>
+  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=15"></script>
 </body>
 </html>
