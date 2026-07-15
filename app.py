@@ -2647,51 +2647,18 @@ def infobox_machine_media(machine_id: int):
 
 @app.get("/api/infobox/ticker")
 def infobox_ticker():
-    if not os.path.exists(TICKER_CSV):
-        os.makedirs(os.path.dirname(TICKER_CSV), exist_ok=True)
-        with open(TICKER_CSV, "w", newline="", encoding="utf-8") as f:
-            f.write("mensaje,duracion,activo,importancia\n")
-
-    items = []
-    with open(TICKER_CSV, "r", newline="", encoding="utf-8-sig") as f:
-        sample = f.read(4096)
-        f.seek(0)
-
-        try:
-            dialect = csv.Sniffer().sniff(sample, delimiters=",;")
-        except Exception:
-            class SimpleDialect(csv.excel):
-                delimiter = ","
-            dialect = SimpleDialect()
-
-        reader = csv.DictReader(f, dialect=dialect)
-
-        for row in reader:
-            activo_raw = str(row.get("activo", "1")).strip().lower()
-            activo = activo_raw in ("1", "true", "si", "yes", "y")
-            if not activo:
-                continue
-
-            msg = (row.get("mensaje") or "").strip()
-            if not msg:
-                continue
-
-            try:
-                dur = int(str(row.get("duracion", "")).strip())
-            except Exception:
-                dur = 6
-
-            imp = (row.get("importancia") or "baja").strip().lower()
-            if imp not in ("baja", "media", "alta"):
-                imp = "baja"
-
-            items.append({
-                "mensaje": msg,
-                "duracion": max(2, dur),
-                "importancia": imp
-            })
-
-    return jsonify({"items": items})
+    """Public ticker endpoint — always reads from Azure SQL (same source as admin)."""
+    all_items = _read_ticker_all()
+    active = [
+        {
+            "mensaje": it["mensaje"],
+            "duracion": max(2, it.get("duracion", 6)),
+            "importancia": it.get("importancia", "baja"),
+        }
+        for it in all_items
+        if it.get("activo", True)
+    ]
+    return jsonify({"items": active})
 
 
 @app.route("/infobox")
