@@ -53,7 +53,6 @@ function planValue(d) {
 // Cada entrada: { type:"section", label } o { type:"ind", label, dot(d), val(d), vcls(d) }
 function buildRowDefs() {
   return [
-    { type: "section", label: "OEE" },
     {
       type:"ind", label:"OEE",
       dot: d => d.apagada ? "off" : grade(d.oee, 65, 50),
@@ -61,64 +60,37 @@ function buildRowDefs() {
       vcls: d => d.apagada ? "off" : grade(d.oee, 65, 50),
     },
     {
-      type:"ind", label:"Disponibilidad",
-      dot: d => d.apagada ? "off" : grade(d.disponibilidad, 85, 70),
-      val: d => fmtPct(d.disponibilidad),
-      vcls: d => d.apagada ? "off" : grade(d.disponibilidad, 85, 70),
-    },
-    {
-      type:"ind", label:"Rendimiento",
-      dot: d => d.apagada ? "off" : grade(d.rendimiento, 75, 60),
-      val: d => fmtPct(d.rendimiento),
-      vcls: d => d.apagada ? "off" : grade(d.rendimiento, 75, 60),
-    },
-    {
-      type:"ind", label:"Calidad",
-      dot: d => d.apagada ? "off" : grade(d.calidad, 99, 97),
-      val: d => fmtPct(d.calidad),
-      vcls: d => d.apagada ? "off" : grade(d.calidad, 99, 97),
-    },
-
-    { type: "section", label: "PRODUCCIÓN" },
-    {
       type:"ind", label:"Cumplimiento del Plan",
       dot: d => planColor(d),
       val: d => planValue(d),
       vcls: d => planColor(d),
     },
     {
-      type:"ind", label:"Velocidad vs Meta",
+      type:"ind", label:"Velocidad (pzas/hr)",
       dot: d => d.apagada ? "off" : grade(d.cumplimientoVelocidad, 90, 75),
-      val: d => fmtPct(d.cumplimientoVelocidad),
+      val: d => {
+        const v = Number(d.velocidadPromedioCorridaRaw);
+        return Number.isFinite(v) && v > 0 ? Math.round(v).toLocaleString("en-US") : "—";
+      },
       vcls: d => d.apagada ? "off" : grade(d.cumplimientoVelocidad, 90, 75),
     },
-
-    { type: "section", label: "PAROS" },
     {
-      type:"ind", label:"Frecuencia de Paros",
+      type:"ind", label:"Microparos",
+      dot: d => d.apagada ? "off" : gradeLower(d.microparosActual, d.microparosP75),
+      val: d => d.microparosActual != null ? String(d.microparosActual) : "—",
+      vcls: d => d.apagada ? "off" : gradeLower(d.microparosActual, d.microparosP75),
+    },
+    {
+      type:"ind", label:"Frecuencia Paros",
       dot: d => d.apagada ? "off" : gradeLower(d.parosPorHoraActual, d.parosPorHoraP75),
       val: d => d.parosPorHoraActual != null ? `${Number(d.parosPorHoraActual).toFixed(1)}/hr` : "—",
       vcls: d => d.apagada ? "off" : gradeLower(d.parosPorHoraActual, d.parosPorHoraP75),
     },
     {
-      type:"ind", label:"Microparos (conteo)",
-      dot: d => d.apagada ? "off" : gradeLower(d.microparosActual, d.microparosP75),
-      val: d => d.microparosActual != null ? String(d.microparosActual) : "—",
-      vcls: d => d.apagada ? "off" : gradeLower(d.microparosActual, d.microparosP75),
-    },
-
-    { type: "section", label: "SETUP" },
-    {
-      type:"ind", label:"Tiempo de Cambio",
-      dot: d => d.apagada ? "off" : gradeLower(d.cambioCorridaSeg, d.cambioP75Seg),
+      type:"ind", label:"Setup",
+      dot: d => d.apagada ? "off" : gradeLower(d.cambioAjusteCorridaSeg, d.cambioAjusteP75Seg),
       val: d => fmtStr(d.cambioCorridaFmt),
-      vcls: d => d.apagada ? "off" : gradeLower(d.cambioCorridaSeg, d.cambioP75Seg),
-    },
-    {
-      type:"ind", label:"Tiempo de Ajuste",
-      dot: d => d.apagada ? "off" : gradeLower(d.ajusteCorridaSeg, d.ajusteP75Seg),
-      val: d => fmtStr(d.ajusteCorridaFmt),
-      vcls: d => d.apagada ? "off" : gradeLower(d.ajusteCorridaSeg, d.ajusteP75Seg),
+      vcls: d => d.apagada ? "off" : gradeLower(d.cambioAjusteCorridaSeg, d.cambioAjusteP75Seg),
     },
   ];
 }
