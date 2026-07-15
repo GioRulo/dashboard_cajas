@@ -1,29 +1,24 @@
 // =============================================
-//  Comparativo de Máquinas
+//  Comparativo de Máquinas — layout horizontal
 // =============================================
 
 const MACHINES = window.MACHINES || [];
 const POLL_MS  = 4000;
 
-// Máquinas activas (Set de ids)
 let selected = new Set(MACHINES.map(m => m.id));
-
-// Cache de últimos datos por id
-const cache = {};
+const cache  = {};
 
 // ---- Umbrales ----
-// grade(value, greenMin, [amberMin]) -> "green" | "amber" | "red"
 function grade(v, greenMin, amberMin = null) {
-  if (v === null || v === undefined || isNaN(v)) return "off";
+  if (v === null || v === undefined || isNaN(Number(v))) return "off";
+  v = Number(v);
   if (v >= greenMin) return "green";
   if (amberMin !== null && v >= amberMin) return "amber";
   return "red";
 }
 
-// grade donde MENOR es mejor (paros, setup, microparos)
-// Returns green if actual <= threshold
 function gradeLower(actual, threshold) {
-  if (actual === null || actual === undefined || isNaN(actual) || threshold === null) return "off";
+  if (actual == null || threshold == null || isNaN(actual) || isNaN(threshold) || threshold === 0) return "off";
   const ratio = actual / threshold;
   if (ratio <= 1.0)  return "green";
   if (ratio <= 1.25) return "amber";
@@ -31,199 +26,202 @@ function gradeLower(actual, threshold) {
 }
 
 // ---- Formato ----
-function fmtPct(v)  { return v === null || isNaN(v) ? "—" : `${Number(v).toFixed(1)}%`; }
-function fmtInt(v)  { return v === null || isNaN(v) ? "—" : Number(v).toLocaleString("es-MX"); }
-function fmtMin(s)  {
-  if (s === null || isNaN(s)) return "—";
-  const m = Math.round(s / 60);
-  return `${m} min`;
+const fmtPct = v => (v == null || isNaN(v)) ? "—" : `${Number(v).toFixed(1)}%`;
+const fmtStr = v => v || "—";
+
+function planColor(d) {
+  if (!d || d.apagada || d.estado === "SIN TRABAJO CARGADO") return "off";
+  const r = (d.avanceTeorico > 0) ? d.avanceReal / d.avanceTeorico : null;
+  if (r == null) return "off";
+  if (r >= 0.97) return "green";
+  if (r >= 0.90) return "amber";
+  return "red";
 }
 
-// ---- Definición de indicadores ----
-// Cada indicador: { section?, label, dotClass(d), valueStr(d), valueClass(d) }
-function buildIndicators(d) {
-  // Apagada o sin trabajo → mostrar todo gris
-  const off = !!d.apagada || d.estado === "SIN TRABAJO CARGADO";
+function planValue(d) {
+  if (!d || d.avanceReal == null) return "—";
+  const diff = d.avanceReal - (d.avanceTeorico || 0);
+  return `${diff >= 0 ? "+" : ""}${diff.toFixed(1)}%`;
+}
 
-  function dot(cls)   { return off ? "off" : cls; }
-  function vcls(cls)  { return off ? "off" : cls; }
-
-  const planColor = () => {
-    if (off) return "off";
-    const r = typeof d.avanceReal === "number" && typeof d.avanceTeorico === "number"
-      ? d.avanceReal / Math.max(d.avanceTeorico, 1)
-      : null;
-    if (r === null) return "off";
-    if (r >= 0.97) return "green";
-    if (r >= 0.90) return "amber";
-    return "red";
-  };
-
-  const planValue = () => {
-    if (typeof d.avanceReal !== "number") return "—";
-    const diff = d.avanceReal - (d.avanceTeorico || 0);
-    const sign = diff >= 0 ? "+" : "";
-    return `${sign}${diff.toFixed(1)}%`;
-  };
-
+// ---- Definición de filas ----
+// Cada entrada: { type:"section", label } o { type:"ind", label, dot(d), val(d), vcls(d) }
+function buildRowDefs() {
   return [
-    // ---- OEE & COMPONENTES ----
-    { section: "OEE" },
+    { type: "section", label: "OEE" },
     {
-      label: "OEE",
-      dotClass:   dot(grade(d.oee, 65, 50)),
-      valueStr:   fmtPct(d.oee),
-      valueClass: vcls(grade(d.oee, 65, 50)),
+      type:"ind", label:"OEE",
+      dot: d => d.apagada ? "off" : grade(d.oee, 65, 50),
+      val: d => fmtPct(d.oee),
+      vcls: d => d.apagada ? "off" : grade(d.oee, 65, 50),
     },
     {
-      label: "Disponibilidad",
-      dotClass:   dot(grade(d.disponibilidad, 85, 70)),
-      valueStr:   fmtPct(d.disponibilidad),
-      valueClass: vcls(grade(d.disponibilidad, 85, 70)),
+      type:"ind", label:"Disponibilidad",
+      dot: d => d.apagada ? "off" : grade(d.disponibilidad, 85, 70),
+      val: d => fmtPct(d.disponibilidad),
+      vcls: d => d.apagada ? "off" : grade(d.disponibilidad, 85, 70),
     },
     {
-      label: "Rendimiento",
-      dotClass:   dot(grade(d.rendimiento, 75, 60)),
-      valueStr:   fmtPct(d.rendimiento),
-      valueClass: vcls(grade(d.rendimiento, 75, 60)),
+      type:"ind", label:"Rendimiento",
+      dot: d => d.apagada ? "off" : grade(d.rendimiento, 75, 60),
+      val: d => fmtPct(d.rendimiento),
+      vcls: d => d.apagada ? "off" : grade(d.rendimiento, 75, 60),
     },
     {
-      label: "Calidad",
-      dotClass:   dot(grade(d.calidad, 99, 97)),
-      valueStr:   fmtPct(d.calidad),
-      valueClass: vcls(grade(d.calidad, 99, 97)),
-    },
-
-    // ---- PRODUCCIÓN ----
-    { section: "PRODUCCIÓN" },
-    {
-      label: "Cumplimiento del Plan",
-      dotClass:   dot(planColor()),
-      valueStr:   planValue(),
-      valueClass: vcls(planColor()),
-    },
-    {
-      label: "Velocidad vs Meta",
-      dotClass:   dot(grade(d.cumplimientoVelocidad, 90, 75)),
-      valueStr:   fmtPct(d.cumplimientoVelocidad),
-      valueClass: vcls(grade(d.cumplimientoVelocidad, 90, 75)),
+      type:"ind", label:"Calidad",
+      dot: d => d.apagada ? "off" : grade(d.calidad, 99, 97),
+      val: d => fmtPct(d.calidad),
+      vcls: d => d.apagada ? "off" : grade(d.calidad, 99, 97),
     },
 
-    // ---- PAROS ----
-    { section: "PAROS" },
+    { type: "section", label: "PRODUCCIÓN" },
     {
-      label: "Frecuencia de Paros",
-      dotClass:   dot(gradeLower(d.parosPorHoraActual, d.parosPorHoraP75)),
-      valueStr:   d.parosPorHoraActual != null
-        ? `${d.parosPorHoraActual.toFixed(1)}/hr`
-        : "—",
-      valueClass: vcls(gradeLower(d.parosPorHoraActual, d.parosPorHoraP75)),
+      type:"ind", label:"Cumplimiento del Plan",
+      dot: d => planColor(d),
+      val: d => planValue(d),
+      vcls: d => planColor(d),
     },
     {
-      label: "Microparos (conteo)",
-      dotClass:   dot(gradeLower(d.microparosActual, d.microparosP75)),
-      valueStr:   d.microparosActual != null ? String(d.microparosActual) : "—",
-      valueClass: vcls(gradeLower(d.microparosActual, d.microparosP75)),
+      type:"ind", label:"Velocidad vs Meta",
+      dot: d => d.apagada ? "off" : grade(d.cumplimientoVelocidad, 90, 75),
+      val: d => fmtPct(d.cumplimientoVelocidad),
+      vcls: d => d.apagada ? "off" : grade(d.cumplimientoVelocidad, 90, 75),
     },
 
-    // ---- SETUP ----
-    { section: "SETUP" },
+    { type: "section", label: "PAROS" },
     {
-      label: "Tiempo de Cambio",
-      dotClass:   dot(gradeLower(d.cambioCorridaSeg, d.cambioP75Seg)),
-      valueStr:   d.cambioCorridaFmt || "—",
-      valueClass: vcls(gradeLower(d.cambioCorridaSeg, d.cambioP75Seg)),
+      type:"ind", label:"Frecuencia de Paros",
+      dot: d => d.apagada ? "off" : gradeLower(d.parosPorHoraActual, d.parosPorHoraP75),
+      val: d => d.parosPorHoraActual != null ? `${Number(d.parosPorHoraActual).toFixed(1)}/hr` : "—",
+      vcls: d => d.apagada ? "off" : gradeLower(d.parosPorHoraActual, d.parosPorHoraP75),
     },
     {
-      label: "Tiempo de Ajuste",
-      dotClass:   dot(gradeLower(d.ajusteCorridaSeg, d.ajusteP75Seg)),
-      valueStr:   d.ajusteCorridaFmt || "—",
-      valueClass: vcls(gradeLower(d.ajusteCorridaSeg, d.ajusteP75Seg)),
+      type:"ind", label:"Microparos (conteo)",
+      dot: d => d.apagada ? "off" : gradeLower(d.microparosActual, d.microparosP75),
+      val: d => d.microparosActual != null ? String(d.microparosActual) : "—",
+      vcls: d => d.apagada ? "off" : gradeLower(d.microparosActual, d.microparosP75),
+    },
+
+    { type: "section", label: "SETUP" },
+    {
+      type:"ind", label:"Tiempo de Cambio",
+      dot: d => d.apagada ? "off" : gradeLower(d.cambioCorridaSeg, d.cambioP75Seg),
+      val: d => fmtStr(d.cambioCorridaFmt),
+      vcls: d => d.apagada ? "off" : gradeLower(d.cambioCorridaSeg, d.cambioP75Seg),
+    },
+    {
+      type:"ind", label:"Tiempo de Ajuste",
+      dot: d => d.apagada ? "off" : gradeLower(d.ajusteCorridaSeg, d.ajusteP75Seg),
+      val: d => fmtStr(d.ajusteCorridaFmt),
+      vcls: d => d.apagada ? "off" : gradeLower(d.ajusteCorridaSeg, d.ajusteP75Seg),
     },
   ];
 }
 
-// ---- Renders ----
+// ---- Estado ----
 function estadoClass(d) {
-  if (d.apagada)                             return "apagada";
-  if (d.estado === "SIN TRABAJO CARGADO")    return "sintrabajo";
+  if (!d) return "";
+  if (d.apagada) return "apagada";
+  if (d.estado === "SIN TRABAJO CARGADO") return "sintrabajo";
   if ((d.estado || "").toLowerCase() === "corriendo") return "corriendo";
   return "parada";
 }
 
 function estadoLabel(d) {
-  if (d.apagada)                          return "APAGADA";
+  if (!d) return "—";
+  if (d.apagada) return "APAGADA";
   if (d.estado === "SIN TRABAJO CARGADO") return "SIN TRABAJO";
   return (d.estado || "—").toUpperCase();
 }
 
-function renderCard(m, d) {
-  const indicators = buildIndicators(d);
+// ---- Render tabla ----
+function renderTable() {
+  const wrap = document.getElementById("cmpWrap");
+  const activeMachines = MACHINES.filter(m => selected.has(m.id));
 
-  const rows = indicators.map(ind => {
-    if (ind.section !== undefined) {
-      return `<div class="ind-section">${ind.section}</div>`;
-    }
-    return `
-      <div class="ind-row">
-        <div class="ind-dot ${ind.dotClass}"></div>
-        <div class="ind-label">${ind.label}</div>
-        <div class="ind-value ${ind.valueClass}">${ind.valueStr}</div>
-      </div>`;
-  }).join("");
-
-  return `
-    <div class="maq-card" id="card-${m.id}">
-      <div class="maq-card-header">
-        <div class="maq-card-name">${m.nombre}</div>
-        <div class="maq-estado ${estadoClass(d)}">${estadoLabel(d)}</div>
-      </div>
-      <div class="maq-card-body">${rows}</div>
-    </div>`;
-}
-
-function renderGrid() {
-  const grid = document.getElementById("cmpGrid");
-  if (!selected.size) {
-    grid.innerHTML = '<div class="cmp-empty">Selecciona al menos una máquina</div>';
+  if (!activeMachines.length) {
+    wrap.innerHTML = '<div class="cmp-empty">Selecciona al menos una máquina</div>';
     return;
   }
 
-  const activeMachines = MACHINES.filter(m => selected.has(m.id));
-  grid.innerHTML = activeMachines.map(m => {
+  const rows = buildRowDefs();
+  const colCount = activeMachines.length;
+
+  // --- thead: fila de máquinas ---
+  const thMachines = activeMachines.map(m => {
     const d = cache[m.id];
-    if (!d) return `<div class="maq-card" id="card-${m.id}"><div class="maq-loading">Cargando ${m.nombre}…</div></div>`;
-    return renderCard(m, d);
+    const eCls = d ? estadoClass(d) : "";
+    const eLbl = d ? estadoLabel(d) : "—";
+    return `<th class="col-maq">
+      <div class="maq-col-name">${m.nombre}</div>
+      <div class="maq-estado ${eCls}">${eLbl}</div>
+    </th>`;
   }).join("");
+
+  // --- tbody ---
+  const bodyRows = rows.map(row => {
+    if (row.type === "section") {
+      return `<tr class="row-section">
+        <td class="col-label">${row.label}</td>
+        <td colspan="${colCount}"></td>
+      </tr>`;
+    }
+
+    const cells = activeMachines.map(m => {
+      const d = cache[m.id];
+      if (!d) return `<td><div class="ind-cell"><span class="ind-val off">—</span></div></td>`;
+      const dotCls = row.dot(d);
+      const valStr = row.val(d);
+      const vCls   = row.vcls(d);
+      return `<td>
+        <div class="ind-cell">
+          <div class="ind-dot ${dotCls}"></div>
+          <span class="ind-val ${vCls}">${valStr}</span>
+        </div>
+      </td>`;
+    }).join("");
+
+    return `<tr class="row-ind">
+      <td class="col-label">${row.label}</td>
+      ${cells}
+    </tr>`;
+  }).join("");
+
+  wrap.innerHTML = `
+    <table class="cmp-table">
+      <colgroup>
+        <col class="col-label">
+        ${activeMachines.map(() => '<col class="col-maq">').join("")}
+      </colgroup>
+      <thead>
+        <tr class="row-maq-header">
+          <th class="col-label"></th>
+          ${thMachines}
+        </tr>
+      </thead>
+      <tbody>${bodyRows}</tbody>
+    </table>`;
 }
 
 // ---- Polling ----
-async function fetchMachine(id) {
-  const r = await fetch(`/api/machine/${id}`, { cache: "no-store" });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
-}
-
 async function pollAll() {
   const ids = MACHINES.filter(m => selected.has(m.id)).map(m => m.id);
   if (!ids.length) return;
 
-  await Promise.allSettled(
-    ids.map(async id => {
-      try {
-        cache[id] = await fetchMachine(id);
-      } catch (e) {
-        // keep stale cache on error
-      }
-    })
-  );
+  await Promise.allSettled(ids.map(async id => {
+    try {
+      const r = await fetch(`/api/machine/${id}`, { cache: "no-store" });
+      if (!r.ok) throw new Error();
+      cache[id] = await r.json();
+    } catch (_) {}
+  }));
 
-  renderGrid();
+  renderTable();
   document.getElementById("lastUpdate").textContent =
     "Actualizado: " + new Date().toLocaleTimeString("es-MX");
 }
 
-// ---- Filters ----
+// ---- Filtros ----
 function buildFilters() {
   const wrap = document.getElementById("machineFilters");
   MACHINES.forEach(m => {
@@ -233,21 +231,21 @@ function buildFilters() {
     btn.dataset.id = m.id;
     btn.addEventListener("click", () => {
       if (selected.has(m.id)) {
-        if (selected.size === 1) return; // keep at least one
+        if (selected.size === 1) return;
         selected.delete(m.id);
         btn.classList.remove("active");
       } else {
         selected.add(m.id);
         btn.classList.add("active");
       }
-      renderGrid();
+      renderTable();
       pollAll();
     });
     wrap.appendChild(btn);
   });
 }
 
-// ---- Clock ----
+// ---- Reloj ----
 function tickClock() {
   const el = document.getElementById("cmpClock");
   if (el) el.textContent = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
@@ -255,7 +253,7 @@ function tickClock() {
 
 // ---- Boot ----
 buildFilters();
-renderGrid();
+renderTable();
 pollAll();
 setInterval(pollAll, POLL_MS);
 setInterval(tickClock, 1000);
