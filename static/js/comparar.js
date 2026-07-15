@@ -169,14 +169,12 @@ function renderTable() {
 
     const cells = activeMachines.map(m => {
       const d = cache[m.id];
-      if (!d) return `<td><div class="ind-cell"><span class="ind-val off">—</span></div></td>`;
-      const dotCls = row.dot(d);
+      if (!d) return `<td><div class="ind-cell"><div class="ind-rect off">—</div></div></td>`;
+      const cls    = row.vcls(d);
       const valStr = row.val(d);
-      const vCls   = row.vcls(d);
       return `<td>
         <div class="ind-cell">
-          <div class="ind-dot ${dotCls}"></div>
-          <span class="ind-val ${vCls}">${valStr}</span>
+          <div class="ind-rect ${cls}">${valStr}</div>
         </div>
       </td>`;
     }).join("");
