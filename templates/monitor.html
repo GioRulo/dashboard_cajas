@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monitor de Producción · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=12">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=13">
+  <style>
+    html, body { overflow-y: auto !important; height: auto !important; }
+    .board { height: auto; min-height: 100vh; overflow: visible; }
+  </style>
 </head>
 <body>
   <div class="board">
@@ -252,11 +256,19 @@
 
   </div>
 
+  <!-- ============ COMPARATIVO DE MÁQUINAS ============ -->
+  <section class="mon-cmp">
+    <div class="mon-cmp-title">📊 COMPARATIVO DE MÁQUINAS</div>
+    <div id="monCmpWrap" class="mon-cmp-wrap">
+      <div class="mon-cmp-loading">Cargando…</div>
+    </div>
+  </section>
+
   <script>
     window.SELECTED_ID = {{ selected_id }};
     window.MACHINES = {{ machines | tojson }};
     window.AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
   </script>
-  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=12"></script>
+  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=13"></script>
 </body>
 </html>
