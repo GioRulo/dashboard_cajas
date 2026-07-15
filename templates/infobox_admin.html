@@ -47,6 +47,26 @@
     <!-- ===== PANEL MEDIOS ===== -->
     <div id="panelMedia" class="tab-panel" style="display:none">
 
+      <!-- Temporización del carrusel -->
+      <div class="timing-box">
+        <div class="timing-title">⏱ Temporización del Carrusel</div>
+        <div class="timing-fields">
+          <label class="timing-label">
+            <span>Duración base por máquina (seg)</span>
+            <input type="number" id="timingMachine" min="5" max="300" value="60">
+          </label>
+          <label class="timing-label">
+            <span>Duración por imagen/video (seg)</span>
+            <input type="number" id="timingMedia" min="5" max="120" value="25">
+          </label>
+          <button id="btnSaveTiming" class="primary">Guardar</button>
+          <span id="timingStatus" class="status">Listo</span>
+        </div>
+        <div class="timing-hint">
+          Tiempo en pantalla = máx(base, N × por imagen). Con 3 imágenes y 25s/imagen → 75s en pantalla.
+        </div>
+      </div>
+
       <div class="media-header">
         <div class="machine-tabs" id="machineTabs"></div>
         <span id="mediaStatus" class="media-status">Listo</span>

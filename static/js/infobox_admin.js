@@ -357,6 +357,46 @@ async function saveMaquinas(){
 qs("#btnSaveMaquinas").onclick = () => saveMaquinas();
 
 // ==========================================
+//  TEMPORIZACIÓN
+// ==========================================
+function setTimingStatus(msg, bad=false){
+  const s = qs("#timingStatus");
+  if(!s) return;
+  s.textContent = msg;
+  s.classList.toggle("bad", !!bad);
+}
+
+async function loadTiming(){
+  try {
+    const t = await fetchJSON("/api/infobox/admin/timing");
+    const mEl = qs("#timingMachine");
+    const iEl = qs("#timingMedia");
+    if(mEl && t.machineRotateSec) mEl.value = t.machineRotateSec;
+    if(iEl && t.mediaRotateSec)   iEl.value = t.mediaRotateSec;
+  } catch(e){
+    setTimingStatus(e.message, true);
+  }
+}
+
+async function saveTiming(){
+  setTimingStatus("Guardando…");
+  try {
+    const machineRotateSec = parseInt(qs("#timingMachine").value, 10);
+    const mediaRotateSec   = parseInt(qs("#timingMedia").value, 10);
+    await fetchJSON("/api/infobox/admin/timing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ machineRotateSec, mediaRotateSec })
+    });
+    setTimingStatus("Guardado ✅ — aplica al próximo ciclo de la TV");
+  } catch(e){
+    setTimingStatus(e.message, true);
+  }
+}
+
+qs("#btnSaveTiming").onclick = () => saveTiming();
+
+// ==========================================
 //  INIT
 // ==========================================
 initTabs();
@@ -364,9 +404,10 @@ buildMachineTabs();
 initUploadZone();
 loadTicker().catch(e => setStatus(e.message, true));
 
-// Hook tab click for Maquinas
+// Hook tab click for Maquinas & Media
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     if(btn.dataset.tab === "Maquinas") loadMaquinas();
+    if(btn.dataset.tab === "Media")    loadTiming();
   });
 });

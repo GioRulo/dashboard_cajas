@@ -2861,6 +2861,77 @@ def admin_machine_media_delete(machine_id: int, filename: str):
 
 
 # =========================
+# INFOBOX TIMING CONFIG
+# =========================
+
+def _ensure_infobox_config_table():
+    try:
+        with get_db_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("""
+                IF NOT EXISTS (SELECT 1 FROM sys.tables t
+                               JOIN sys.schemas s ON t.schema_id=s.schema_id
+                               WHERE s.name='Administracion' AND t.name='InfoboxConfig')
+                CREATE TABLE Administracion.InfoboxConfig (
+                    clave   NVARCHAR(100) NOT NULL PRIMARY KEY,
+                    valor   NVARCHAR(500) NOT NULL
+                )
+            """)
+            conn.commit()
+    except Exception:
+        pass
+
+def _get_infobox_timing():
+    defaults = {"machineRotateSec": 60, "mediaRotateSec": 25}
+    try:
+        with get_db_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT clave, valor FROM Administracion.InfoboxConfig WHERE clave IN ('machineRotateSec','mediaRotateSec')")
+            rows = cur.fetchall()
+            for row in rows:
+                try:
+                    defaults[row[0]] = int(row[1])
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    return defaults
+
+@app.get("/api/infobox/timing")
+def infobox_timing_public():
+    return jsonify(_get_infobox_timing())
+
+@app.get("/api/infobox/admin/timing")
+def infobox_admin_get_timing():
+    if not _admin_logged_in():
+        return jsonify({"error": "No autorizado"}), 401
+    return jsonify(_get_infobox_timing())
+
+@app.post("/api/infobox/admin/timing")
+def infobox_admin_save_timing():
+    if not _admin_logged_in():
+        return jsonify({"error": "No autorizado"}), 401
+    data = request.get_json(force=True) or {}
+    try:
+        machine_sec = max(5, int(data.get("machineRotateSec", 60)))
+        media_sec   = max(5, int(data.get("mediaRotateSec", 25)))
+        with get_db_connection() as conn:
+            cur = conn.cursor()
+            _ensure_infobox_config_table()
+            for clave, valor in [("machineRotateSec", machine_sec), ("mediaRotateSec", media_sec)]:
+                cur.execute("""
+                    IF EXISTS (SELECT 1 FROM Administracion.InfoboxConfig WHERE clave=?)
+                        UPDATE Administracion.InfoboxConfig SET valor=? WHERE clave=?
+                    ELSE
+                        INSERT INTO Administracion.InfoboxConfig (clave,valor) VALUES (?,?)
+                """, (clave, str(valor), clave, clave, str(valor)))
+            conn.commit()
+        return jsonify({"ok": True, "machineRotateSec": machine_sec, "mediaRotateSec": media_sec})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+# =========================
 # CONFIG PAGE
 # =========================
 

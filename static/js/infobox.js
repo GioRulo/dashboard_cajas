@@ -316,6 +316,13 @@ function playTicker(){
 
 /* ---------- BOOT ---------- */
 async function boot(){
+  // Cargar temporización guardada en BD (sobreescribe los defaults del HTML)
+  try {
+    const t = await fetchJSON("/api/infobox/timing");
+    if (t.machineRotateSec) cfg.machineRotateSeconds = t.machineRotateSec;
+    if (t.mediaRotateSec)   cfg.mediaRotateSeconds   = t.mediaRotateSec;
+  } catch(_) {}
+
   await refreshMachines();
   setInterval(refreshMachines, (cfg.machinesRefreshSeconds || 60) * 1000);
 
@@ -324,7 +331,7 @@ async function boot(){
   playTicker();
 
   machineIndex = 0;
-  await rotateMachine(); // rotateMachine ya programa el siguiente (dinámico)
+  await rotateMachine();
 }
 
 boot().catch(err => {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>InfoBox TV</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/infobox.css') }}?v=3">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/infobox.css') }}?v=4">
 </head>
 <body>
 
@@ -74,14 +74,14 @@
   <script>
     // Defaults (luego lo hacemos configurable si quieres)
     window.INFOBOX_CONFIG = {
-      machineRotateSeconds: 25,   // X
-      mediaRotateSeconds: 10,     // Y
-      machinesRefreshSeconds: 60, // refresca lista + crea carpetas
-      tickerRefreshSeconds: 30,   // re-lee CSV cada 30s
-      tickerDefaultSeconds: 6     // Z fallback
+      machineRotateSeconds: 60,   // base (sobreescrito por API)
+      mediaRotateSeconds: 25,     // por imagen (sobreescrito por API)
+      machinesRefreshSeconds: 60,
+      tickerRefreshSeconds: 30,
+      tickerDefaultSeconds: 6
     };
   </script>
 
-  <script src="{{ url_for('static', filename='js/infobox.js') }}?v=3"></script>
+  <script src="{{ url_for('static', filename='js/infobox.js') }}?v=4"></script>
 </body>
 </html>
