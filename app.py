@@ -288,7 +288,10 @@ SELECT
     ISNULL(CAS.cambioAjusteCorridaSeg, 0) AS cambioAjusteCorridaSeg,
 
     ISNULL(DG.velocidadMaquina, 0) AS velocidadMaquina,
-    ISNULL(CA.pzaGolpeCorridaActual, 1) AS pzaGolpeCorridaActual
+    ISNULL(CA.pzaGolpeCorridaActual, 1) AS pzaGolpeCorridaActual,
+
+    ISNULL(MPTT.tiempoMicroparosTurnoSeg, 0) AS tiempoMicroparosTurnoSeg,
+    ISNULL(CATT.cambioAjusteTurnoSeg,     0) AS cambioAjusteTurnoSeg
 
 FROM BaseMaquinas BM
 LEFT JOIN TurnoActivo TA ON TA.idMaquina = BM.idMaquina
@@ -409,6 +412,36 @@ OUTER APPLY (
     WHERE dg2.idHTurno = TA.idTurno
     ORDER BY dg2.idGrafica DESC
 ) DG
+
+-- Microparos del turno completo (todas las corridas del turno)
+OUTER APPLY (
+    SELECT ISNULL(SUM(q_mpt.seg), 0) AS tiempoMicroparosTurnoSeg
+    FROM (
+        SELECT CASE WHEN TM_mpt.idTM = TA.idTM AND TM_mpt.FechaInicio IS NOT NULL
+                    THEN DATEDIFF(SECOND, TM_mpt.FechaInicio, GETDATE())
+                    ELSE DATEDIFF(SECOND, 0, ISNULL(TM_mpt.tiempoMuerto, '00:00:00')) END AS seg
+        FROM Produccion.HistorialCorridas HC_mpt
+        INNER JOIN Produccion.TiemposMuertos TM_mpt ON TM_mpt.idCorrida = HC_mpt.idCorrida
+        INNER JOIN Administracion.ParosXMaquina PxM_mpt ON TM_mpt.idParoXMaquina = PxM_mpt.id
+        WHERE HC_mpt.idHTurno = TA.idTurno
+          AND PxM_mpt.nombreParo = 'Producción'
+    ) q_mpt
+) MPTT
+
+-- Cambio de modelo + Ajuste del turno completo (todas las corridas del turno)
+OUTER APPLY (
+    SELECT ISNULL(SUM(q_catt.seg), 0) AS cambioAjusteTurnoSeg
+    FROM (
+        SELECT CASE WHEN TM_catt.idTM = TA.idTM AND TM_catt.FechaInicio IS NOT NULL
+                    THEN DATEDIFF(SECOND, TM_catt.FechaInicio, GETDATE())
+                    ELSE DATEDIFF(SECOND, 0, ISNULL(TM_catt.tiempoMuerto, '00:00:00')) END AS seg
+        FROM Produccion.HistorialCorridas HC_catt
+        INNER JOIN Produccion.TiemposMuertos TM_catt ON TM_catt.idCorrida = HC_catt.idCorrida
+        INNER JOIN Administracion.ParosXMaquina PxM_catt ON TM_catt.idParoXMaquina = PxM_catt.id
+        WHERE HC_catt.idHTurno = TA.idTurno
+          AND PxM_catt.nombreParo IN ('Cambio de modelo', 'Ajuste')
+    ) q_catt
+) CATT
 
 ORDER BY BM.nombre;
 """
@@ -1596,6 +1629,8 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
 
     microparos_actual = int(snap_row.get("microparosActual") or 0)
     tiempo_microparos_actual_seg = int(snap_row.get("tiempoMicroparosActualSeg") or 0)
+    tiempo_microparos_turno_seg = int(snap_row.get("tiempoMicroparosTurnoSeg") or 0)
+    cambio_ajuste_turno_seg = int(snap_row.get("cambioAjusteTurnoSeg") or 0)
 
     microparos_benchmark = 0
     tiempo_microparos_benchmark_seg = 0
@@ -1747,6 +1782,8 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "parosPorHoraAnterior": paros_por_hora_anterior,
         "parosPorHoraDelta": round(paros_por_hora_actual - paros_por_hora_anterior, 2),
 
+        "tiempoMicroparosTurnoSeg": tiempo_microparos_turno_seg,
+        "cambioAjusteTurnoSeg": cambio_ajuste_turno_seg,
         "tiempoMicroparosActualSeg": tiempo_microparos_actual_seg,
         "tiempoMicroparosActual": seconds_to_hhmmss(tiempo_microparos_actual_seg),
         "tiempoMicroparosBenchmarkSeg": tiempo_microparos_benchmark_seg,

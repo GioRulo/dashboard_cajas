@@ -289,9 +289,9 @@
       compSub.textContent = "";
     }
 
-    /* Tiempo perdido hoy */
-    const microSeg = safeNum(m.tiempoMicroparosActualSeg) || 0;
-    const setupSeg = safeNum(m.cambioAjusteCorridaSeg) || 0;
+    /* Tiempo perdido hoy — alcance turno completo */
+    const microSeg = safeNum(m.tiempoMicroparosTurnoSeg) || 0;
+    const setupSeg = safeNum(m.cambioAjusteTurnoSeg) || 0;
     const muertoParts = String(m.tiempoMuerto || "00:00:00").split(":").map(Number);
     const muertoSeg = (muertoParts[0] || 0) * 3600 + (muertoParts[1] || 0) * 60 + (muertoParts[2] || 0);
     const otrosSeg = Math.max(0, muertoSeg - microSeg - setupSeg);
