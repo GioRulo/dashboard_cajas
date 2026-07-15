@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comparativo de Máquinas</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/comparar.css') }}?v=1">
+</head>
+<body>
+  <header class="cmp-header">
+    <div class="cmp-title">
+      <span class="cmp-title-icon">📊</span>
+      <span>Comparativo de Máquinas</span>
+    </div>
+    <div class="cmp-filters" id="machineFilters"></div>
+    <div class="cmp-meta">
+      <span class="cmp-update" id="lastUpdate">—</span>
+      <div class="cmp-clock" id="cmpClock">--:--</div>
+    </div>
+  </header>
+
+  <main class="cmp-grid" id="cmpGrid">
+    <div class="cmp-empty">Selecciona al menos una máquina</div>
+  </main>
+
+  <script>
+    window.MACHINES = {{ machines | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='js/comparar.js') }}?v=1"></script>
+</body>
+</html>

@@ -2505,6 +2505,14 @@ def monitor():
     )
 
 
+@app.route("/comparar")
+def comparar():
+    machines = get_machines_from_db()
+    machines = sorted(machines, key=lambda m: m["id"])
+    machines_lite = [{"id": m["id"], "nombre": m["nombre"]} for m in machines]
+    return render_template("comparar.html", machines=machines_lite)
+
+
 @app.route("/trasline")
 def trasline():
     return redirect(url_for("monitor", maquina=5))
