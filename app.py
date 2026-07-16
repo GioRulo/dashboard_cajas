@@ -65,6 +65,9 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SESSION_SECRET", "infobox-secret-ipsl-2026")
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
+# Token de recarga forzada — se incrementa desde el panel admin
+_reload_token: int = int(time.time())
+
 
 @app.after_request
 def _no_cache_html_assets(resp):
@@ -2923,6 +2926,22 @@ def _get_infobox_timing():
 @app.get("/api/infobox/timing")
 def infobox_timing_public():
     return jsonify(_get_infobox_timing())
+
+@app.get("/api/reload-token")
+def get_reload_token():
+    """Endpoint público — los clientes lo consultan cada 5 s para detectar recarga forzada."""
+    return jsonify({"token": _reload_token})
+
+
+@app.post("/api/admin/force-reload")
+def force_reload():
+    """Panel admin → fuerza recarga en todos los clientes conectados."""
+    if not _admin_logged_in():
+        return jsonify({"error": "No autorizado"}), 401
+    global _reload_token
+    _reload_token = int(time.time())
+    return jsonify({"ok": True, "token": _reload_token})
+
 
 @app.get("/api/infobox/admin/timing")
 def infobox_admin_get_timing():

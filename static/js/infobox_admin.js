@@ -397,6 +397,32 @@ async function saveTiming(){
 qs("#btnSaveTiming").onclick = () => saveTiming();
 
 // ==========================================
+//  FORZAR RECARGA EN TODAS LAS PANTALLAS
+// ==========================================
+qs("#btnForceReload").onclick = async () => {
+  const btn = qs("#btnForceReload");
+  const st  = qs("#forceReloadStatus");
+  btn.disabled = true;
+  st.style.color = "#aaa";
+  st.textContent = "Enviando…";
+  try {
+    const res = await fetch("/api/admin/force-reload", { method: "POST" });
+    const data = await res.json();
+    if (data.ok) {
+      st.style.color = "#2ed3a3";
+      st.textContent = "✅ Recarga enviada — las pantallas se actualizarán en ≤5 s";
+    } else {
+      st.style.color = "#ff4d4d";
+      st.textContent = data.error || "Error";
+    }
+  } catch (e) {
+    st.style.color = "#ff4d4d";
+    st.textContent = "Error de red";
+  }
+  setTimeout(() => { btn.disabled = false; st.textContent = ""; }, 6000);
+};
+
+// ==========================================
 //  INIT
 // ==========================================
 initTabs();

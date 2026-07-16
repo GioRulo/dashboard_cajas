@@ -15,6 +15,20 @@
   let MID = _urlMid && isValidMid(_urlMid) ? _urlMid : DEFAULT_MID;
   const POLL_MS = 4000;
 
+  /* ---------- recarga forzada desde admin ---------- */
+  let _reloadToken = null;
+  async function checkReloadToken() {
+    try {
+      const res = await fetch("/api/reload-token", { cache: "no-store" });
+      if (!res.ok) return;
+      const { token } = await res.json();
+      if (_reloadToken === null) { _reloadToken = token; return; }
+      if (token !== _reloadToken) window.location.reload();
+    } catch (_) { /* silencioso */ }
+  }
+  setInterval(checkReloadToken, 5000);
+  checkReloadToken();
+
   const $ = (id) => document.getElementById(id);
 
   function safeNum(v) {

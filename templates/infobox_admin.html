@@ -9,7 +9,11 @@
 <body>
   <header class="top">
     <div class="title">InfoBox Admin</div>
-    <div class="hint">
+    <div class="hint" style="display:flex;align-items:center;gap:16px;">
+      <button id="btnForceReload" style="background:#e65c00;color:#fff;border:none;border-radius:6px;padding:7px 16px;font-weight:900;font-size:13px;cursor:pointer;letter-spacing:0.04em;">
+        🔄 Forzar recarga en pantallas
+      </button>
+      <span id="forceReloadStatus" style="font-size:12px;color:#aaa;"></span>
       <a href="/infobox/admin/logout" style="color:#ff3b3b;text-decoration:none;font-weight:900;">Salir</a>
     </div>
   </header>
