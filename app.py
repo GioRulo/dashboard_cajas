@@ -2166,36 +2166,46 @@ def ai_loop():
                     "Eres el supervisor de producción IA de una planta de cajas de cartón corrugado. "
                     "Hablas DIRECTO al operador con recomendaciones concretas y accionables. "
                     "Tu mensaje SIEMPRE cubre 2 puntos, en este orden: "
-                    "1) VELOCIDAD: recomiéndale al operador a qué velocidad (en piezas/hora) debe correr la máquina "
-                    "para alcanzar la velocidad objetivo. Usa EXACTAMENTE la 'velocidad requerida' que te doy. "
-                    "2) PAROS/HORA: compara los paros por hora de la corrida ACTUAL contra la corrida ANTERIOR, "
-                    "menciona el número de diferencia e indica claramente si MEJORA (menos paros) o EMPEORA (más paros). "
-                    "REGLAS: usa solo los números dados, no inventes datos ni causas; español; "
+                    "1) VELOCIDAD: indica la META en pzas/hr que se muestra en pantalla y dile si debe subir velocidad "
+                    "para alcanzarla o si ya la cumple. Usa EXACTAMENTE el número de META que te doy. "
+                    "2) FRECUENCIA PAROS: compara la corrida ACTUAL vs la ANTERIOR usando el formato "
+                    "'1 paro cada N min'; indica si MEJORA (más minutos entre paros) o EMPEORA (menos minutos). "
+                    "REGLAS: usa solo los números dados, no inventes datos; español; "
                     "1 sola línea tipo ticker; máximo 220 caracteres."
                 )
 
                 seed = random.randint(1, 9999)
 
-                _vel_req   = m.get("velNecesariaFmt") or "--"
-                _vel_act   = m.get("velNetaCorridaFmt") or "0"
-                _vel_obj   = m.get("velNetaP75Fmt") if (m.get("velNetaP75") or 0) > 0 else m.get("velocidadObjetivo")
-                _pph_act   = m.get("parosPorHoraActual") or 0
-                _pph_ant   = m.get("parosPorHoraAnterior") or 0
-                _pph_delta = m.get("parosPorHoraDelta") or 0
+                # Velocidad META (la que ve el operador en pantalla)
+                _vel_meta_fmt = m.get("velocidadObjetivo") or "--"
+                _vel_act_raw  = int(m.get("velocidadPromedioCorridaRaw") or 0)
+                _vel_meta_raw = int(m.get("velocidadObjetivoRaw") or 0)
+                _vel_act      = m.get("velocidadPromedioCorrida") or "0"
+                _ya_cumple    = _vel_meta_raw > 0 and _vel_act_raw >= _vel_meta_raw
+
+                # Paros en formato "min/paro" (igual que el panel FRECUENCIA PAROS)
+                _pph_act   = float(m.get("parosPorHoraActual")   or 0)
+                _pph_ant   = float(m.get("parosPorHoraAnterior") or 0)
+                _pph_delta = float(m.get("parosPorHoraDelta")    or 0)
                 _tend      = "MEJORA" if _pph_delta < 0 else ("EMPEORA" if _pph_delta > 0 else "IGUAL")
+                _mpp_act   = round(60.0 / _pph_act, 1) if _pph_act > 0 else None
+                _mpp_ant   = round(60.0 / _pph_ant, 1) if _pph_ant > 0 else None
+                _paros_act_str = f"1 paro c/{_mpp_act} min" if _mpp_act else "--"
+                _paros_ant_str = f"1 paro c/{_mpp_ant} min" if _mpp_ant else "--"
 
                 user_prompt = (
                     f"Variante {seed}. Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
-                    f"VELOCIDAD — actual neta: {_vel_act} pzas/hr; objetivo: {_vel_obj} pzas/hr; "
-                    f"velocidad requerida para alcanzar el objetivo: {_vel_req} pzas/hr. "
-                    f"PAROS/HORA — corrida actual: {_pph_act}; corrida anterior: {_pph_ant}; "
-                    f"diferencia: {_pph_delta} ({_tend}; menos paros/hora = mejora). "
+                    f"VELOCIDAD — actual promedio corrida: {_vel_act} pzas/hr; "
+                    f"META (objetivo en pantalla): {_vel_meta_fmt} pzas/hr; "
+                    f"{'ya cumple la META' if _ya_cumple else 'NO alcanza la META, debe subir velocidad'}. "
+                    f"FRECUENCIA PAROS — corrida actual: {_paros_act_str}; "
+                    f"corrida anterior: {_paros_ant_str}; tendencia: {_tend} "
+                    f"(menos minutos entre paros = más paros = peor). "
                     f"Último mensaje mostrado: '{last}'. No lo repitas. "
-                    "Escribe 1 línea tipo ticker para el operador: primero recomiéndale correr la máquina a la "
-                    "velocidad requerida para alcanzar el objetivo; luego compara los paros/hora de la corrida actual "
-                    "vs la anterior citando el número de diferencia y si mejora o empeora. "
-                    "Si la velocidad requerida es '--', dile que mantenga el ritmo actual porque ya cumple el objetivo. "
-                    "Si no hay corrida anterior (paros anterior = 0), omite la comparación de paros. Máximo 220 caracteres."
+                    "Escribe 1 línea tipo ticker para el operador: "
+                    "1) recomiéndale correr a la META exacta en pzas/hr (o mantener ritmo si ya cumple); "
+                    "2) compara la frecuencia de paros actual vs anterior en formato '1 paro cada N min' y di si mejora o empeora. "
+                    "Omite comparación de paros si corrida anterior es '--'. Máximo 220 caracteres."
                 )
 
                 messages = [
