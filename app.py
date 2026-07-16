@@ -2166,24 +2166,53 @@ def ai_loop():
                     "Eres el supervisor de producción IA de una planta de cajas de cartón corrugado. "
                     "Hablas DIRECTO al operador con recomendaciones concretas y accionables. "
                     "Tu mensaje SIEMPRE cubre 2 puntos, en este orden: "
-                    "1) VELOCIDAD: indica la META en pzas/hr que se muestra en pantalla y dile si debe subir velocidad "
-                    "para alcanzarla o si ya la cumple. Usa EXACTAMENTE el número de META que te doy. "
+                    "1) VELOCIDAD: dile al operador que debe correr a EXACTAMENTE la 'velocidad recomendada' "
+                    "que te proporciono (calculada para alcanzar la META+5% en el resto de la corrida). "
+                    "Usa ese número exacto, no el de la META. "
                     "2) FRECUENCIA PAROS: compara la corrida ACTUAL vs la ANTERIOR usando el formato "
-                    "'1 paro cada N min'; indica si MEJORA (más minutos entre paros) o EMPEORA (menos minutos). "
-                    "REGLAS: usa solo los números dados, no inventes datos; español; "
+                    "'1 paro cada N min'; indica si MEJORA (más minutos entre paros = menos paros) "
+                    "o EMPEORA (menos minutos entre paros = más paros). "
+                    "REGLAS: usa solo los números dados, no inventes datos ni causas; español; "
                     "1 sola línea tipo ticker; máximo 220 caracteres."
                 )
 
                 seed = random.randint(1, 9999)
 
-                # Velocidad META (la que ve el operador en pantalla)
-                _vel_meta_fmt = m.get("velocidadObjetivo") or "--"
-                _vel_act_raw  = int(m.get("velocidadPromedioCorridaRaw") or 0)
-                _vel_meta_raw = int(m.get("velocidadObjetivoRaw") or 0)
-                _vel_act      = m.get("velocidadPromedioCorrida") or "0"
-                _ya_cumple    = _vel_meta_raw > 0 and _vel_act_raw >= _vel_meta_raw
+                # --- Velocidad recomendada: necesaria para alcanzar META+5% en lo que resta ---
+                _meta_raw  = int(m.get("velocidadObjetivoRaw") or 0)
+                _neta_raw  = int(m.get("velNetaCorrida")       or 0)
+                _fab       = int(m.get("cantidadCorrida")      or 0)
+                _pedido    = int(m.get("cantidadPedido")        or 0)
+                _vel_act   = m.get("velocidadPromedioCorrida") or "0"
 
-                # Paros en formato "min/paro" (igual que el panel FRECUENCIA PAROS)
+                _vel_rec_fmt   = "--"
+                _vel_rec_ctx   = "mínimo META+5% (mantén máxima velocidad posible)"
+
+                if _meta_raw > 0:
+                    _target  = _meta_raw * 1.05   # META + 5 %
+                    _vel_max = int(m.get("velocidadMaxRaw") or 0)
+                    if _neta_raw > 0 and _fab > 0 and _pedido > _fab:
+                        _piezas_falt  = _pedido - _fab
+                        _seg_neto_act = _fab    * 3600.0 / _neta_raw
+                        _seg_neto_tot = _pedido * 3600.0 / _target
+                        _seg_restante = _seg_neto_tot - _seg_neto_act
+                        if _seg_restante > 60:
+                            _vn = int(round(_piezas_falt * 3600.0 / _seg_restante))
+                            if _vel_max > 0 and _vn > _vel_max:
+                                # Supera el máximo físico: recomienda correr al máximo
+                                _vel_rec_fmt = f"{_vel_max:,}"
+                                _vel_rec_ctx = "máxima velocidad posible (promedio de corrida ya no recuperable al META+5%)"
+                            else:
+                                _vel_rec_fmt = f"{_vn:,}"
+                                _vel_rec_ctx = "para alcanzar META+5% en el resto de la corrida"
+                        else:
+                            # Tiempo consumido excede lo presupuestado: recomienda META+5% directo
+                            _vel_rec_fmt = f"{int(_target):,}"
+                    else:
+                        # Sin datos de corrida suficientes: recomienda META+5% directo
+                        _vel_rec_fmt = f"{int(_target):,}"
+
+                # --- Paros en formato "min/paro" (igual que el panel FRECUENCIA PAROS) ---
                 _pph_act   = float(m.get("parosPorHoraActual")   or 0)
                 _pph_ant   = float(m.get("parosPorHoraAnterior") or 0)
                 _pph_delta = float(m.get("parosPorHoraDelta")    or 0)
@@ -2195,16 +2224,16 @@ def ai_loop():
 
                 user_prompt = (
                     f"Variante {seed}. Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
-                    f"VELOCIDAD — actual promedio corrida: {_vel_act} pzas/hr; "
-                    f"META (objetivo en pantalla): {_vel_meta_fmt} pzas/hr; "
-                    f"{'ya cumple la META' if _ya_cumple else 'NO alcanza la META, debe subir velocidad'}. "
+                    f"VELOCIDAD — promedio corrida actual: {_vel_act} pzas/hr; "
+                    f"META en pantalla: {f'{_meta_raw:,}' if _meta_raw else '--'} pzas/hr; "
+                    f"velocidad recomendada ({_vel_rec_ctx}): {_vel_rec_fmt} pzas/hr. "
                     f"FRECUENCIA PAROS — corrida actual: {_paros_act_str}; "
                     f"corrida anterior: {_paros_ant_str}; tendencia: {_tend} "
-                    f"(menos minutos entre paros = más paros = peor). "
+                    f"(más minutos entre paros = menos paros = mejor). "
                     f"Último mensaje mostrado: '{last}'. No lo repitas. "
                     "Escribe 1 línea tipo ticker para el operador: "
-                    "1) recomiéndale correr a la META exacta en pzas/hr (o mantener ritmo si ya cumple); "
-                    "2) compara la frecuencia de paros actual vs anterior en formato '1 paro cada N min' y di si mejora o empeora. "
+                    "1) dile que debe correr a EXACTAMENTE la velocidad recomendada en pzas/hr; "
+                    "2) compara la frecuencia de paros actual vs anterior en formato '1 paro cada N min' e indica si mejora o empeora. "
                     "Omite comparación de paros si corrida anterior es '--'. Máximo 220 caracteres."
                 )
 
