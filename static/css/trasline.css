@@ -130,7 +130,7 @@ html, body {
   grid-template-columns: repeat(4, 1fr);
   gap: 0.5vw;
   flex: 0 0 10vh;
-  margin-bottom: -0.6vh;
+  margin-bottom: -40px;
 }
 .kpi-card {
   background: var(--card-bg);
