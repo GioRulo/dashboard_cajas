@@ -2179,10 +2179,14 @@ def ai_loop():
                 seed = random.randint(1, 9999)
 
                 # --- Velocidad recomendada: necesaria para alcanzar META+5% en lo que resta ---
-                _meta_raw  = int(m.get("velocidadObjetivoRaw") or 0)
-                _neta_raw  = int(m.get("velNetaCorrida")       or 0)
-                _fab       = int(m.get("cantidadCorrida")      or 0)
-                _pedido    = int(m.get("cantidadPedido")        or 0)
+                def _ai_int(v):
+                    try: return int(str(v).replace(",", "").replace(".", ""))
+                    except Exception: return 0
+
+                _meta_raw  = _ai_int(m.get("velocidadObjetivoRaw"))
+                _neta_raw  = _ai_int(m.get("velNetaCorrida"))
+                _fab       = _ai_int(m.get("cantidadCorrida"))
+                _pedido    = _ai_int(m.get("cantidadPedido"))
                 _vel_act   = m.get("velocidadPromedioCorrida") or "0"
 
                 _vel_rec_fmt   = "--"
