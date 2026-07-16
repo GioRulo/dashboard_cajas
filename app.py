@@ -334,6 +334,7 @@ OUTER APPLY (
         WHERE TM.idCorrida = CA.idCorridaActual
           AND PxM.nombreParo = 'Producción'
     ) q
+    WHERE q.seg < 300
 ) MPA
 
 -- Tiempo de comida del turno completo (para descontarlo del tiempo muerto)
@@ -950,6 +951,7 @@ MicroparosBenchmark AS (
     LEFT JOIN Administracion.ParosXMaquina PxM
         ON TM.idParoXMaquina = PxM.id
     WHERE PxM.nombreParo = 'Producción'
+      AND DATEDIFF(SECOND, 0, ISNULL(TM.tiempoMuerto, '00:00:00')) < 300
     GROUP BY BE.benchmarkCorridaId
 )
 
@@ -1007,8 +1009,10 @@ TMAgg AS (
                  THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_cambio,
         SUM(CASE WHEN p.etiqueta = 'Ajuste'
                  THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_ajuste,
-        COUNT(CASE WHEN p.etiqueta IN ('Produccion','Producción') THEN 1 END) AS num_paros_prod,
+        COUNT(CASE WHEN p.etiqueta IN ('Produccion','Producción')
+                      AND DATEDIFF(SECOND, 0, tm.TiempoMuerto) < 300 THEN 1 END) AS num_paros_prod,
         SUM(CASE WHEN p.etiqueta IN ('Produccion','Producción')
+                      AND DATEDIFF(SECOND, 0, tm.TiempoMuerto) < 300
                  THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_tm_prod,
         SUM(CASE WHEN LOWER(pxm.nombreParo) = 'comida'
                  THEN DATEDIFF(SECOND, 0, tm.TiempoMuerto) ELSE 0 END) AS seg_comida
