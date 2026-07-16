@@ -392,13 +392,12 @@ OUTER APPLY (
     FROM (
         SELECT
             PxM5.nombreParo,
-            CASE WHEN TM5.idTM = TA.idTM AND TM5.FechaInicio IS NOT NULL
-                THEN DATEDIFF(SECOND, TM5.FechaInicio, GETDATE())
-                ELSE DATEDIFF(SECOND, 0, ISNULL(TM5.tiempoMuerto, '00:00:00')) END AS seg
+            DATEDIFF(SECOND, 0, ISNULL(TM5.tiempoMuerto, '00:00:00')) AS seg
         FROM Produccion.TiemposMuertos TM5
         INNER JOIN Administracion.ParosXMaquina PxM5 ON TM5.idParoXMaquina = PxM5.id
         WHERE TM5.idCorrida = CA.idCorridaActual
           AND PxM5.nombreParo IN ('Cambio de modelo', 'Ajuste')
+          AND NOT (TM5.idTM = TA.idTM AND TM5.FechaFin = TM5.FechaInicio)
     ) q5
 ) CAS
 

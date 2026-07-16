@@ -337,8 +337,6 @@
       statusTxt.textContent = "—";
       statusSub.textContent = "";
     }
-    $("microTiempo").textContent = m.tiempoMicroparosActual || "—";
-    $("microProm").textContent = mpAct && mpAct > 0 ? secToHHMMSS(microSeg / mpAct) : "—";
 
     /* Setup */
     const setActSeg = safeNum(m.cambioAjusteCorridaSeg);
