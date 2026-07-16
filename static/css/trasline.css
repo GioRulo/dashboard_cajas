@@ -189,13 +189,14 @@ html, body {
 /* --- Cumplimiento del plan --- */
 .plan-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: 0.4vw;
   padding: 0.8vh 0.9vw 0.4vh;
 }
 .plan-col { text-align: center; }
-.plan-label { font-size: 0.7vw; color: var(--dim); font-weight: 700; }
-.plan-val { font-size: 1.9vw; font-weight: 900; line-height: 1.1; }
+.plan-col-dif { grid-column: 1 / -1; }
+.plan-label { font-size: 1.4vw; color: var(--dim); font-weight: 700; }
+.plan-val { font-size: 3.8vw; font-weight: 900; line-height: 1.1; }
 .plan-val.neg { color: var(--red); }
 .plan-val.pos { color: var(--green); }
 .plan-unit { font-size: 0.65vw; color: var(--dim); }
@@ -491,8 +492,10 @@ html, body {
   .panel-title { font-size: 26px; padding: 10px 12px; gap: 6px; }
 
   .plan-grid, .vel-grid, .paros-grid, .micro-grid, .setup-grid { gap: 6px; padding: 12px 12px 6px; }
-  .plan-label, .vel-label, .paros-label, .micro-label, .setup-label { font-size: 10px; }
-  .plan-val, .vel-val { font-size: 22px; }
+  .plan-label { font-size: 20px; }
+  .vel-label, .paros-label, .micro-label, .setup-label { font-size: 10px; }
+  .plan-val { font-size: 44px; }
+  .vel-val { font-size: 22px; }
   .plan-unit, .vel-unit, .paros-unit, .micro-unit, .setup-unit { font-size: 10px; }
   .plan-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; }
   .plan-chart-wrap { padding: 0 12px 10px; }
