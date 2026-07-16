@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monitor de Producción · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=20">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=21">
   <style>
     html, body { overflow-y: auto !important; height: auto !important; }
     .board { height: auto; min-height: 100vh; overflow: visible; }
@@ -201,7 +201,7 @@
             <div class="micro-val micro-val-dim" id="microObj">—</div>
             <div class="micro-unit">(10 corridas)</div>
           </div>
-          <div class="micro-col micro-status" id="microStatusCol">
+          <div class="micro-col micro-col-status micro-status" id="microStatusCol">
             <div class="micro-check" id="microCheck">✔</div>
             <div class="micro-status-txt" id="microStatusTxt">—</div>
             <div class="micro-status-sub" id="microStatusSub"></div>
@@ -226,7 +226,7 @@
             <div class="setup-val setup-val-dim" id="setupMeta">—</div>
             <div class="setup-unit">min</div>
           </div>
-          <div class="setup-col setup-status" id="setupStatusCol">
+          <div class="setup-col setup-col-status setup-status" id="setupStatusCol">
             <div class="setup-check" id="setupCheck">✔</div>
             <div class="setup-delta" id="setupDelta">—</div>
             <div class="setup-delta-sub" id="setupDeltaSub"></div>

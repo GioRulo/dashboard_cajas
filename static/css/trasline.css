@@ -315,13 +315,14 @@ html, body {
 .micro-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: 0.4vw;
   padding: 1vh 0.9vw 0.4vh;
 }
 .micro-col { text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 0.2vh; }
-.micro-label { font-size: 0.7vw; color: var(--dim); font-weight: 700; }
-.micro-val { font-size: 2.6vw; font-weight: 900; line-height: 1; }
+.micro-col-status { grid-column: 1 / -1; }
+.micro-label { font-size: 1.4vw; color: var(--dim); font-weight: 700; }
+.micro-val { font-size: 5.2vw; font-weight: 900; line-height: 1; }
 .micro-val-dim { color: var(--txt); opacity: 0.85; }
 .micro-unit { font-size: 0.65vw; color: var(--dim); }
 .micro-check {
@@ -351,13 +352,14 @@ html, body {
 .setup-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: 0.4vw;
   padding: 1vh 0.9vw 0.4vh;
 }
 .setup-col { text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 0.2vh; }
-.setup-label { font-size: 0.7vw; color: var(--dim); font-weight: 700; }
-.setup-val { font-size: 2vw; font-weight: 900; line-height: 1; }
+.setup-col-status { grid-column: 1 / -1; }
+.setup-label { font-size: 1.4vw; color: var(--dim); font-weight: 700; }
+.setup-val { font-size: 4vw; font-weight: 900; line-height: 1; }
 .setup-val-dim { color: var(--txt); opacity: 0.85; }
 .setup-unit { font-size: 0.65vw; color: var(--dim); }
 .setup-check {
@@ -495,7 +497,10 @@ html, body {
 
   .plan-grid, .vel-grid, .paros-grid, .micro-grid, .setup-grid { gap: 6px; padding: 12px 12px 6px; }
   .plan-label { font-size: 20px; }
-  .micro-label, .setup-label { font-size: 10px; }
+  .micro-label { font-size: 20px; }
+  .micro-val { font-size: 52px; }
+  .setup-label { font-size: 20px; }
+  .setup-val { font-size: 44px; }
   .plan-val { font-size: 44px; }
   .vel-label { font-size: 20px; }
   .vel-val { font-size: 44px; }
