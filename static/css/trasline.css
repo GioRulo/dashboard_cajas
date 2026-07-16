@@ -258,23 +258,24 @@ html, body {
 .paros-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.4vw;
-  padding: 1vh 0.9vw 0.4vh;
+  gap: 0;
+  padding: 0.3vh 0.9vw 0.2vh;
   flex: 1;
+  align-content: start;
 }
-.paros-col { text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 0.2vh; }
-.paros-col-comp { grid-column: 1 / -1; }
-.paros-label { font-size: 1.3vw; color: var(--dim); font-weight: 700; }
-.paros-mini { font-size: 1.5vw; color: var(--txt); }
+.paros-col { text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 0; padding: 0.2vh 0; }
+.paros-col-comp { grid-column: 1 / -1; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 0.3vh; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 1vw; }
+.paros-label { font-size: 1.1vw; color: var(--dim); font-weight: 700; }
+.paros-mini { font-size: 1.2vw; color: var(--txt); }
 .paros-mini-amber { color: var(--amber); }
-.paros-val { font-size: 4.4vw; font-weight: 900; line-height: 1; }
+.paros-val { font-size: 3.2vw; font-weight: 900; line-height: 1; }
 .paros-val-amber { color: var(--amber); }
-.paros-unit { font-size: 1.4vw; color: var(--dim); }
-.paros-comp { font-size: 4vw; font-weight: 900; }
+.paros-unit { font-size: 1.1vw; color: var(--dim); }
+.paros-comp { font-size: 2.8vw; font-weight: 900; }
 .paros-comp.pos { color: var(--green); }
 .paros-comp.neg { color: var(--red); }
-.paros-comp-sub { font-size: 1.5vw; color: var(--dim); }
-.paros-foot { font-size: 0.65vw; color: var(--dim); text-align: center; padding: 0 0 1vh; }
+.paros-comp-sub { font-size: 1.2vw; color: var(--dim); }
+.paros-foot { font-size: 0.65vw; color: var(--dim); text-align: center; padding: 0 0 0.5vh; }
 
 /* --- Tiempo perdido --- */
 .perdido-wrap {
