@@ -356,7 +356,7 @@
       sDelta.className = "setup-delta";
       sSub.textContent = "";
     }
-    $("setupAjuste").textContent = m.ajusteCorridaFmt || "—";
+
 
     /* Alertas */
     renderAlertas(buildAlertas(m));
