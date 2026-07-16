@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monitor de Producción · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=16">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=17">
   <style>
     html, body { overflow-y: auto !important; height: auto !important; }
     .board { height: auto; min-height: 100vh; overflow: visible; }
@@ -94,7 +94,7 @@
     <section class="panel-row">
 
       <div class="panel panel-green">
-        <div class="panel-title"><span>🎯</span> CUMPLIMIENTO DEL PLAN</div>
+        <div class="panel-title"><span>🎯</span> AVANCE</div>
         <div class="plan-grid">
           <div class="plan-col">
             <div class="plan-label">META</div>
@@ -123,7 +123,7 @@
       </div>
 
       <div class="panel panel-blue">
-        <div class="panel-title"><span>⚡</span> VELOCIDAD (PIEZAS/HORA)</div>
+        <div class="panel-title"><span>⚡</span> VELOCIDAD</div>
         <div class="vel-grid">
           <div class="vel-col">
             <div class="vel-label">PROMEDIO</div>
@@ -145,7 +145,7 @@
       </div>
 
       <div class="panel panel-purple">
-        <div class="panel-title"><span>⏸</span> FRECUENCIA DE PAROS</div>
+        <div class="panel-title"><span>⏸</span> FRECUENCIA PAROS</div>
         <div class="paros-grid">
           <div class="paros-col">
             <div class="paros-label">ACTUAL</div>

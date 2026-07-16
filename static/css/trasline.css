@@ -168,7 +168,7 @@ html, body {
   min-height: 0;
 }
 .panel-title {
-  font-size: 0.85vw;
+  font-size: 1.7vw;
   font-weight: 800;
   letter-spacing: 0.06em;
   padding: 0.8vh 0.9vw;
@@ -488,7 +488,7 @@ html, body {
   /* Panels: single column */
   .panel-row { grid-template-columns: 1fr; gap: 10px; flex: none; }
   .panel { border-radius: 10px; }
-  .panel-title { font-size: 13px; padding: 10px 12px; gap: 6px; }
+  .panel-title { font-size: 26px; padding: 10px 12px; gap: 6px; }
 
   .plan-grid, .vel-grid, .paros-grid, .micro-grid, .setup-grid { gap: 6px; padding: 12px 12px 6px; }
   .plan-label, .vel-label, .paros-label, .micro-label, .setup-label { font-size: 10px; }
