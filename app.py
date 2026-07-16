@@ -2192,6 +2192,8 @@ def ai_loop():
                 _vel_rec_fmt   = "--"
                 _vel_rec_ctx   = "mínimo META+5% (mantén máxima velocidad posible)"
 
+                _inalcanzable = False   # True = meta+5% no es alcanzable en lo restante
+
                 if _meta_raw > 0:
                     _target  = _meta_raw * 1.05   # META + 5 %
                     _vel_max = int(m.get("velocidadMaxRaw") or 0)
@@ -2203,18 +2205,13 @@ def ai_loop():
                         if _seg_restante > 60:
                             _vn = int(round(_piezas_falt * 3600.0 / _seg_restante))
                             if _vel_max > 0 and _vn > _vel_max:
-                                # Supera el máximo físico: recomienda correr al máximo
-                                _vel_rec_fmt = f"{_vel_max:,}"
-                                _vel_rec_ctx = "máxima velocidad posible (promedio de corrida ya no recuperable al META+5%)"
+                                _inalcanzable = True
                             else:
                                 _vel_rec_fmt = f"{_vn:,}"
-                                _vel_rec_ctx = "para alcanzar META+5% en el resto de la corrida"
                         else:
-                            # Tiempo consumido excede lo presupuestado: recomienda META+5% directo
-                            _vel_rec_fmt = f"{int(_target):,}"
+                            _inalcanzable = True
                     else:
-                        # Sin datos de corrida suficientes: recomienda META+5% directo
-                        _vel_rec_fmt = f"{int(_target):,}"
+                        _inalcanzable = True
 
                 # --- Paros en formato "min/paro" (igual que el panel FRECUENCIA PAROS) ---
                 _pph_act   = float(m.get("parosPorHoraActual")   or 0)
@@ -2226,20 +2223,34 @@ def ai_loop():
                 _paros_act_str = f"1 paro c/{_mpp_act} min" if _mpp_act else "--"
                 _paros_ant_str = f"1 paro c/{_mpp_ant} min" if _mpp_ant else "--"
 
-                user_prompt = (
-                    f"Variante {seed}. Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
-                    f"VELOCIDAD — promedio corrida actual: {_vel_act} pzas/hr; "
-                    f"META en pantalla: {f'{_meta_raw:,}' if _meta_raw else '--'} pzas/hr; "
-                    f"velocidad recomendada ({_vel_rec_ctx}): {_vel_rec_fmt} pzas/hr. "
-                    f"FRECUENCIA PAROS — corrida actual: {_paros_act_str}; "
-                    f"corrida anterior: {_paros_ant_str}; tendencia: {_tend} "
-                    f"(más minutos entre paros = menos paros = mejor). "
-                    f"Último mensaje mostrado: '{last}'. No lo repitas. "
-                    "Escribe 1 línea tipo ticker para el operador: "
-                    "1) dile que debe correr a EXACTAMENTE la velocidad recomendada en pzas/hr; "
-                    "2) compara la frecuencia de paros actual vs anterior en formato '1 paro cada N min' e indica si mejora o empeora. "
-                    "Omite comparación de paros si corrida anterior es '--'. Máximo 220 caracteres."
-                )
+                if _inalcanzable:
+                    user_prompt = (
+                        f"Variante {seed}. Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
+                        f"VELOCIDAD: la corrida lleva demasiado retraso; la meta ya no es recuperable. "
+                        f"INSTRUCCIÓN OBLIGATORIA: dile al operador que corra a la MÁXIMA VELOCIDAD POSIBLE. "
+                        f"NO menciones ningún número de velocidad (ni pzas/hr ni porcentajes). "
+                        f"FRECUENCIA PAROS — corrida actual: {_paros_act_str}; "
+                        f"corrida anterior: {_paros_ant_str}; tendencia: {_tend} "
+                        f"(más minutos entre paros = menos paros = mejor). "
+                        f"Último mensaje mostrado: '{last}'. No lo repitas. "
+                        "Escribe 1 línea tipo ticker: primero indica que debe correr a la máxima velocidad posible (sin citar números); "
+                        "luego compara paros en formato '1 paro cada N min' e indica si mejora o empeora. "
+                        "Omite comparación de paros si corrida anterior es '--'. Máximo 220 caracteres."
+                    )
+                else:
+                    user_prompt = (
+                        f"Variante {seed}. Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
+                        f"VELOCIDAD — promedio corrida actual: {_vel_act} pzas/hr; "
+                        f"META en pantalla: {f'{_meta_raw:,}' if _meta_raw else '--'} pzas/hr; "
+                        f"velocidad requerida para alcanzar META+5% en lo que resta: {_vel_rec_fmt} pzas/hr. "
+                        f"FRECUENCIA PAROS — corrida actual: {_paros_act_str}; "
+                        f"corrida anterior: {_paros_ant_str}; tendencia: {_tend} "
+                        f"(más minutos entre paros = menos paros = mejor). "
+                        f"Último mensaje mostrado: '{last}'. No lo repitas. "
+                        "Escribe 1 línea tipo ticker: dile que debe correr a EXACTAMENTE la velocidad requerida en pzas/hr; "
+                        "luego compara paros en formato '1 paro cada N min' e indica si mejora o empeora. "
+                        "Omite comparación de paros si corrida anterior es '--'. Máximo 220 caracteres."
+                    )
 
                 messages = [
                     {"role": "system", "content": system_prompt},
