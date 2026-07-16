@@ -160,6 +160,7 @@
 
   let _bannerIa = "IA: sin mensaje aún...";
   let _bannerAlertas = [];
+  let _bannerLastText = "";
 
   function updateBanner(ia, alertas) {
     if (ia !== null) _bannerIa = ia;
@@ -167,11 +168,13 @@
     const parts = [_bannerIa];
     _bannerAlertas.forEach(a => {
       const ico = a.nivel === "rojo" ? "🔴" : "⚠️";
-      parts.push(`${ico} ${a.titulo} (${a.sub})`);
+      parts.push(`${ico} ${a.titulo}`);
     });
     const text = parts.join("   ·   ");
     const track = $("bannerTrack");
     if (!track) return;
+    if (text === _bannerLastText) return;
+    _bannerLastText = text;
     track.textContent = text;
     track.style.animation = "none";
     void track.offsetWidth;
