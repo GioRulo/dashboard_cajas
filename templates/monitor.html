@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monitor de Producción · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=19">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=20">
   <style>
     html, body { overflow-y: auto !important; height: auto !important; }
     .board { height: auto; min-height: 100vh; overflow: visible; }
@@ -135,7 +135,7 @@
             <div class="vel-val vel-meta" id="velMeta">—</div>
             <div class="vel-unit">pzas/hr</div>
           </div>
-          <div class="vel-col">
+          <div class="vel-col vel-col-cumpl">
             <div class="vel-label">CUMPLIMIENTO</div>
             <div class="vel-val" id="velCumpl">—</div>
             <div class="vel-delta" id="velDelta"></div>
@@ -159,7 +159,7 @@
             <div class="paros-val paros-val-amber" id="parosMetaMin">—</div>
             <div class="paros-unit">minutos</div>
           </div>
-          <div class="paros-col">
+          <div class="paros-col paros-col-comp">
             <div class="paros-label">COMPARATIVO</div>
             <div class="paros-comp" id="parosComp">—</div>
             <div class="paros-comp-sub" id="parosCompSub"></div>

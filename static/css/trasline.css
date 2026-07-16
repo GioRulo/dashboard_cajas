@@ -219,13 +219,14 @@ html, body {
 /* --- Velocidad --- */
 .vel-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: 0.4vw;
   padding: 0.8vh 0.9vw 0.4vh;
 }
 .vel-col { text-align: center; }
-.vel-label { font-size: 0.7vw; color: var(--dim); font-weight: 700; }
-.vel-val { font-size: 1.9vw; font-weight: 900; line-height: 1.1; }
+.vel-col-cumpl { grid-column: 1 / -1; }
+.vel-label { font-size: 1.4vw; color: var(--dim); font-weight: 700; }
+.vel-val { font-size: 3.8vw; font-weight: 900; line-height: 1.1; }
 .vel-val.good { color: var(--green); }
 .vel-val.warn { color: var(--amber); }
 .vel-val.bad { color: var(--red); }
@@ -255,22 +256,23 @@ html, body {
 /* --- Frecuencia de paros --- */
 .paros-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: 0.4vw;
   padding: 1vh 0.9vw 0.4vh;
   flex: 1;
 }
 .paros-col { text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 0.2vh; }
-.paros-label { font-size: 0.65vw; color: var(--dim); font-weight: 700; }
-.paros-mini { font-size: 0.75vw; color: var(--txt); }
+.paros-col-comp { grid-column: 1 / -1; }
+.paros-label { font-size: 1.3vw; color: var(--dim); font-weight: 700; }
+.paros-mini { font-size: 1.5vw; color: var(--txt); }
 .paros-mini-amber { color: var(--amber); }
-.paros-val { font-size: 2.2vw; font-weight: 900; line-height: 1; }
+.paros-val { font-size: 4.4vw; font-weight: 900; line-height: 1; }
 .paros-val-amber { color: var(--amber); }
-.paros-unit { font-size: 0.7vw; color: var(--dim); }
-.paros-comp { font-size: 2vw; font-weight: 900; }
+.paros-unit { font-size: 1.4vw; color: var(--dim); }
+.paros-comp { font-size: 4vw; font-weight: 900; }
 .paros-comp.pos { color: var(--green); }
 .paros-comp.neg { color: var(--red); }
-.paros-comp-sub { font-size: 0.75vw; color: var(--dim); }
+.paros-comp-sub { font-size: 1.5vw; color: var(--dim); }
 .paros-foot { font-size: 0.65vw; color: var(--dim); text-align: center; padding: 0 0 1vh; }
 
 /* --- Tiempo perdido --- */
@@ -493,9 +495,15 @@ html, body {
 
   .plan-grid, .vel-grid, .paros-grid, .micro-grid, .setup-grid { gap: 6px; padding: 12px 12px 6px; }
   .plan-label { font-size: 20px; }
-  .vel-label, .paros-label, .micro-label, .setup-label { font-size: 10px; }
+  .micro-label, .setup-label { font-size: 10px; }
   .plan-val { font-size: 44px; }
-  .vel-val { font-size: 22px; }
+  .vel-label { font-size: 20px; }
+  .vel-val { font-size: 44px; }
+  .paros-label { font-size: 18px; }
+  .paros-val { font-size: 52px; }
+  .paros-mini { font-size: 20px; }
+  .paros-comp { font-size: 48px; }
+  .paros-comp-sub { font-size: 20px; }
   .plan-unit, .vel-unit, .paros-unit, .micro-unit, .setup-unit { font-size: 10px; }
   .plan-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; }
   .plan-chart-wrap { padding: 0 12px 10px; }
