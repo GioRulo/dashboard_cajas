@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monitor de Producción · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=30">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=32">
   <style>
     html, body { overflow-y: auto !important; height: auto !important; }
     .board { height: auto; min-height: 100vh; overflow: visible; }
@@ -223,15 +223,10 @@
 
     <!-- ============ BOTTOM ROW ============ -->
     <section class="bottom-row">
-      <div class="panel panel-teal ia-panel" id="iaPanel">
-        <div class="panel-title"><span>🤖</span> IA SUPERVISOR</div>
-        <div class="ia-text" id="iaText">IA: sin mensaje aún...</div>
-      </div>
-
-      <div class="panel panel-darkred alertas-panel">
-        <div class="panel-title alertas-title"><span>⚠</span> ALERTAS ACTIVAS <span class="alertas-count" id="alertasCount">0</span></div>
-        <div class="alertas-list" id="alertasList">
-          <div class="alerta-empty">Sin alertas activas</div>
+      <div class="banner-strip" id="bannerStrip">
+        <div class="banner-label"><span>🤖</span> IA + ALERTAS</div>
+        <div class="banner-track-wrap">
+          <div class="banner-track" id="bannerTrack">IA: sin mensaje aún...</div>
         </div>
       </div>
     </section>
@@ -243,6 +238,6 @@
     window.MACHINES = {{ machines | tojson }};
     window.AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
   </script>
-  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=19"></script>
+  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=20"></script>
 </body>
 </html>

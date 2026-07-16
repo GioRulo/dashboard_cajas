@@ -144,23 +144,30 @@
     return alertas.slice(0, 3);
   }
 
+  let _bannerIa = "IA: sin mensaje aún...";
+  let _bannerAlertas = [];
+
+  function updateBanner(ia, alertas) {
+    if (ia !== null) _bannerIa = ia;
+    if (alertas !== null) _bannerAlertas = alertas;
+    const parts = [_bannerIa];
+    _bannerAlertas.forEach(a => {
+      const ico = a.nivel === "rojo" ? "🔴" : "⚠️";
+      parts.push(`${ico} ${a.titulo} (${a.sub})`);
+    });
+    const text = parts.join("   ·   ");
+    const track = $("bannerTrack");
+    if (!track) return;
+    track.textContent = text;
+    track.style.animation = "none";
+    void track.offsetWidth;
+    const dur = Math.max(25, text.length * 0.22) + "s";
+    track.style.setProperty("--marquee-dur", dur);
+    track.style.animation = `banner-marquee ${dur} linear infinite`;
+  }
+
   function renderAlertas(alertas) {
-    const list = $("alertasList");
-    const count = $("alertasCount");
-    count.textContent = alertas.length;
-    if (!alertas.length) {
-      list.innerHTML = '<div class="alerta-empty">Sin alertas activas</div>';
-      return;
-    }
-    list.innerHTML = alertas
-      .map(
-        (a) =>
-          `<div class="alerta-item">
-             <div class="alerta-ico ${a.nivel}">${a.nivel === "rojo" ? "!" : "⚠"}</div>
-             <div class="alerta-txt">${a.titulo}<small>${a.sub}</small></div>
-           </div>`
-      )
-      .join("");
+    updateBanner(null, alertas);
   }
 
   /* ---------- render principal ---------- */
@@ -383,12 +390,14 @@
       if (!res.ok || reqMid !== MID) return;
       const data = await res.json();
       if (!data.enabled) {
-        document.getElementById("iaPanel").style.display = "none";
+        /* IA deshabilitada — banner oculto */
+        const bs = document.getElementById("bannerStrip");
+        if (bs) bs.style.display = "none";
         return;
       }
       if (reqMid !== MID) return;
       const txt = (data.text || "").trim();
-      $("iaText").textContent = txt || "IA: sin mensaje aún...";
+      updateBanner(txt || "IA: sin mensaje aún...", null);
     } catch (e) { /* silencioso */ }
   }
 

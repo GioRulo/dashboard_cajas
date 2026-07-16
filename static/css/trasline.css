@@ -399,11 +399,55 @@ html, body {
 
 /* ============ BOTTOM ROW ============ */
 .bottom-row {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 0.5vw;
-  flex: 0 0 13vh;
+  flex: 0 0 6.5vh;
   min-height: 0;
+}
+.banner-strip {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  background: #0d1520;
+  border: 1px solid #1e3040;
+  border-radius: 0.5vw;
+  overflow: hidden;
+}
+.banner-label {
+  flex: 0 0 auto;
+  padding: 0 1vw;
+  font-size: 0.65vw;
+  text-transform: uppercase;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--teal);
+  border-right: 2px solid #1e3040;
+  white-space: nowrap;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.3vw;
+  background: rgba(0,255,200,0.04);
+}
+.banner-track-wrap {
+  flex: 1;
+  overflow: hidden;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+.banner-track {
+  display: inline-block;
+  white-space: nowrap;
+  padding-left: 100%;
+  font-size: 2.1vw;
+  font-weight: 700;
+  color: var(--txt);
+  letter-spacing: 0.01em;
+  animation: banner-marquee var(--marquee-dur, 40s) linear infinite;
+}
+@keyframes banner-marquee {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-100%); }
 }
 .ia-panel .ia-text {
   flex: 1;
