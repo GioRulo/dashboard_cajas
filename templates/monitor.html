@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monitor de Producción · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=28">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=29">
   <style>
     html, body { overflow-y: auto !important; height: auto !important; }
     .board { height: auto; min-height: 100vh; overflow: visible; }
@@ -174,18 +174,8 @@
 
       <div class="panel panel-red">
         <div class="panel-title"><span>🕐</span> TIEMPO PERDIDO HOY</div>
-        <div class="perdido-wrap">
-          <div class="donut-wrap">
-            <div class="donut" id="perdidoDonut">
-              <div class="donut-center"><span id="perdidoTotal">—</span><small>Total</small></div>
-            </div>
-          </div>
-          <div class="perdido-list">
-            <div class="pl-row"><span class="pl-dot pl-red"></span><span class="pl-name">Microparos</span><span class="pl-min" id="plMicro">—</span><span class="pl-pct" id="plMicroPct"></span></div>
-            <div class="pl-row"><span class="pl-dot pl-amber"></span><span class="pl-name">Cambios</span><span class="pl-min" id="plSetup">—</span><span class="pl-pct" id="plSetupPct"></span></div>
-            <div class="pl-row"><span class="pl-dot pl-blue"></span><span class="pl-name">Otros paros</span><span class="pl-min" id="plOtros">—</span><span class="pl-pct" id="plOtrosPct"></span></div>
-            <div class="perdido-foot">% sobre tiempo muerto del turno</div>
-          </div>
+        <div class="perdido-bars-wrap" id="perdidoBarsWrap">
+          <div class="perdido-empty">Sin datos</div>
         </div>
       </div>
 
@@ -257,6 +247,6 @@
     window.MACHINES = {{ machines | tojson }};
     window.AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
   </script>
-  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=17"></script>
+  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=18"></script>
 </body>
 </html>

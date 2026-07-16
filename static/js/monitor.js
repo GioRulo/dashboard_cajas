@@ -289,31 +289,27 @@
       compSub.textContent = "";
     }
 
-    /* Tiempo perdido hoy */
-    const microSeg = safeNum(m.tiempoMicroparosActualSeg) || 0;
-    const setupSeg = safeNum(m.cambioAjusteCorridaSeg) || 0;
-    const muertoParts = String(m.tiempoMuerto || "00:00:00").split(":").map(Number);
-    const muertoSeg = (muertoParts[0] || 0) * 3600 + (muertoParts[1] || 0) * 60 + (muertoParts[2] || 0);
-    const otrosSeg = Math.max(0, muertoSeg - microSeg - setupSeg);
-    const totalSeg = microSeg + setupSeg + otrosSeg;
-
-    $("perdidoTotal").textContent = secToMin(totalSeg);
-    $("plMicro").textContent = secToMin(microSeg) + " min";
-    $("plSetup").textContent = secToMin(setupSeg) + " min";
-    $("plOtros").textContent = secToMin(otrosSeg) + " min";
-    const pct = (s) => (totalSeg > 0 ? Math.round((s / totalSeg) * 100) + "%" : "0%");
-    $("plMicroPct").textContent = pct(microSeg);
-    $("plSetupPct").textContent = pct(setupSeg);
-    $("plOtrosPct").textContent = pct(otrosSeg);
-
-    const donut = $("perdidoDonut");
-    if (totalSeg > 0) {
-      const a1 = (microSeg / totalSeg) * 360;
-      const a2 = a1 + (setupSeg / totalSeg) * 360;
-      donut.style.background =
-        `conic-gradient(#ff4d4d 0deg ${a1}deg, #ffb020 ${a1}deg ${a2}deg, #3ea6ff ${a2}deg 360deg)`;
+    /* Tiempo perdido hoy — barras por concepto */
+    const BAR_COLORS = [
+      "#ff4d4d","#ffb020","#3ea6ff","#a78bfa","#34d399",
+      "#f472b6","#fb923c","#60a5fa","#facc15","#94a3b8"
+    ];
+    const wrap = $("perdidoBarsWrap");
+    const desglose = Array.isArray(m.parosDesglose) ? m.parosDesglose : [];
+    if (desglose.length === 0) {
+      wrap.innerHTML = '<div class="perdido-empty">Sin paros registrados</div>';
     } else {
-      donut.style.background = "conic-gradient(#333 0deg 360deg)";
+      const maxSeg = desglose[0].seg;
+      wrap.innerHTML = desglose.map((p, i) => {
+        const pct = maxSeg > 0 ? Math.round((p.seg / maxSeg) * 100) : 0;
+        const min = Math.round(p.seg / 60);
+        const color = BAR_COLORS[i % BAR_COLORS.length];
+        return `<div class="pb-row">
+          <div class="pb-name" title="${p.nombre}">${p.nombre}</div>
+          <div class="pb-bar-wrap"><div class="pb-bar" style="width:${pct}%;background:${color}"></div></div>
+          <div class="pb-min">${min} min</div>
+        </div>`;
+      }).join("");
     }
 
     /* Microparos */

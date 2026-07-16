@@ -413,6 +413,29 @@ OUTER APPLY (
 ORDER BY BM.nombre;
 """
 
+DOWNTIME_DESGLOSE_SQL = r"""
+SELECT
+    M.idMaquina,
+    PxM.nombreParo,
+    SUM(DATEDIFF(SECOND, 0, ISNULL(TM.tiempoMuerto, '00:00:00'))) AS seg
+FROM Administracion.Maquinas M
+INNER JOIN Produccion.HistorialTurnos HT
+    ON HT.idMaquina = M.idMaquina AND HT.fechaFin IS NULL
+INNER JOIN Produccion.HistorialCorridas HC
+    ON HC.idHTurno = HT.idTurno
+INNER JOIN Produccion.TiemposMuertos TM
+    ON TM.idCorrida = HC.idCorrida
+INNER JOIN Administracion.ParosXMaquina PxM
+    ON TM.idParoXMaquina = PxM.id
+WHERE M.ip IS NOT NULL
+  AND M.ip <> '192.168.250.12'
+  AND M.tipo = 0
+  AND DATEDIFF(SECOND, 0, ISNULL(TM.tiempoMuerto, '00:00:00')) > 0
+  AND LOWER(PxM.nombreParo) <> 'comida'
+GROUP BY M.idMaquina, PxM.nombreParo
+ORDER BY M.idMaquina, seg DESC
+"""
+
 TARGET_SPEED_SQL = r"""
 WITH TurnoActivo AS (
     SELECT
@@ -1072,6 +1095,27 @@ def fetch_snapshot_all():
     finally:
         conn.close()
 
+def fetch_downtime_desglose_all():
+    """Retorna { machine_id: [ {"nombre": str, "seg": int}, ... ] } para el turno activo."""
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(DOWNTIME_DESGLOSE_SQL)
+        cols = [c[0] for c in cur.description]
+        out = {}
+        for row in cur.fetchall():
+            d = dict(zip(cols, row))
+            mid = int(d["idMaquina"])
+            if mid not in out:
+                out[mid] = []
+            out[mid].append({"nombre": d["nombreParo"], "seg": int(d["seg"] or 0)})
+        return out
+    except Exception:
+        return {}
+    finally:
+        conn.close()
+
+
 def fetch_target_speeds():
     """
     Regresa:
@@ -1414,7 +1458,7 @@ def calcular_oee_segundos(
 # MAIN MACHINE PREP (NO SQL)
 # =========================
 
-def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench_row=None, part_p75_row=None):
+def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench_row=None, part_p75_row=None, desglose_row=None):
     if now is None:
         now = datetime.now() + MEXICO_UTC_OFFSET
 
@@ -1789,6 +1833,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "segTmProdP75":        seg_tm_prod_p75,
         "tiempoTmProdP75":     seconds_to_hhmmss(seg_tm_prod_p75),
         "muestrasP75":         muestras_p75,
+        "parosDesglose":       desglose_row or [],
     }
 
 
@@ -1895,6 +1940,13 @@ def update_all_data_loop():
                 errs.append(f"fetch_snapshot_all: {e}")
                 snap = {}
 
+            # desglose de paros por concepto (turno activo)
+            desglose_all = {}
+            try:
+                desglose_all = fetch_downtime_desglose_all()
+            except Exception as e:
+                errs.append(f"fetch_downtime_desglose_all: {e}")
+
             # tomar targets actuales de cache
             with CACHE_LOCK:
                 cached_targets   = dict(DATA_CACHE.get("targets",   {}))
@@ -1975,7 +2027,8 @@ def update_all_data_loop():
                             snap.get(m["id"]),
                             cached_targets.get(m["id"]),
                             cached_microbench.get(m["id"]),
-                            cached_part_p75.get(m["id"])
+                            cached_part_p75.get(m["id"]),
+                            desglose_all.get(m["id"])
                         ): m
                         for m in machines
                     }
