@@ -288,37 +288,37 @@ html, body {
   min-height: 0;
   overflow: hidden;
 }
-.perdido-empty { color: var(--dim); font-size: 0.9vw; text-align: center; }
+.perdido-empty { color: var(--dim); font-size: 3.6vw; text-align: center; }
 .pb-row {
   display: flex;
   align-items: center;
-  gap: 0.4vw;
+  gap: 1vw;
 }
 .pb-name {
-  font-size: 0.8vw;
+  font-size: 3.2vw;
   color: var(--txt);
-  flex: 0 0 9vw;
+  flex: 0 0 14vw;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .pb-bar-wrap {
   flex: 1;
-  height: 1.4vh;
+  height: 3.5vh;
   background: rgba(255,255,255,0.08);
-  border-radius: 2px;
+  border-radius: 4px;
   overflow: hidden;
 }
 .pb-bar {
   height: 100%;
-  border-radius: 2px;
+  border-radius: 4px;
   transition: width 0.4s ease;
 }
 .pb-min {
-  font-size: 0.8vw;
+  font-size: 3.2vw;
   font-weight: 700;
   color: var(--amber);
-  flex: 0 0 3.2vw;
+  flex: 0 0 8vw;
   text-align: right;
   white-space: nowrap;
 }
