@@ -309,7 +309,7 @@ html, body {
 .pl-amber { background: var(--amber); }
 .pl-blue { background: var(--blue); }
 .pl-name { flex: 1; color: var(--txt); }
-.pl-min { font-weight: 800; color: var(--amber); }
+.pl-min { font-weight: 800; color: var(--amber); min-width: 4vw; text-align: right; }
 .pl-pct { color: var(--dim); min-width: 2.4vw; text-align: right; }
 .perdido-foot { font-size: 0.6vw; color: var(--dim); margin-top: 0.4vh; }
 
