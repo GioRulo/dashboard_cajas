@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monitor de Producción · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=14">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=16">
   <style>
     html, body { overflow-y: auto !important; height: auto !important; }
     .board { height: auto; min-height: 100vh; overflow: visible; }
@@ -73,20 +73,20 @@
     <!-- ============ KPI ROW ============ -->
     <section class="kpi-row">
       <div class="kpi-card" id="kpiOee">
-        <div class="kpi-head"><span class="kpi-ico">📈</span> OEE</div>
         <div class="kpi-val" id="oeeVal">—</div>
+        <div class="kpi-head">OEE</div>
       </div>
       <div class="kpi-card" id="kpiDisp">
-        <div class="kpi-head"><span class="kpi-ico">🕐</span> DISPONIBILIDAD</div>
         <div class="kpi-val" id="dispVal">—</div>
+        <div class="kpi-head">Disp.</div>
       </div>
       <div class="kpi-card" id="kpiRend">
-        <div class="kpi-head"><span class="kpi-ico">⚡</span> RENDIMIENTO</div>
         <div class="kpi-val" id="rendVal">—</div>
+        <div class="kpi-head">Rend.</div>
       </div>
       <div class="kpi-card" id="kpiCal">
-        <div class="kpi-head"><span class="kpi-ico">✔</span> CALIDAD</div>
         <div class="kpi-val" id="calVal">—</div>
+        <div class="kpi-head">Calidad</div>
       </div>
     </section>
 

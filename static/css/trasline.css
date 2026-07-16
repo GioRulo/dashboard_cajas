@@ -137,12 +137,13 @@ html, body {
   border-radius: 0.6vw;
   padding: 0.8vh 1vw;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: baseline;
   justify-content: center;
-  gap: 0.2vh;
+  gap: 0.4vw;
 }
-.kpi-head { font-size: 0.85vw; color: var(--dim); font-weight: 700; letter-spacing: 0.06em; }
-.kpi-ico { margin-right: 0.3vw; }
+.kpi-head { font-size: 2.4vw; color: var(--dim); font-weight: 900; line-height: 1; }
+.kpi-ico { display: none; }
 .kpi-val { font-size: 2.4vw; font-weight: 900; line-height: 1; }
 .kpi-val.good { color: var(--green); }
 .kpi-val.warn { color: var(--amber); }
@@ -481,7 +482,7 @@ html, body {
   /* KPI: 2 columns */
   .kpi-row { grid-template-columns: 1fr 1fr; gap: 8px; flex: none; }
   .kpi-card { border-radius: 8px; padding: 10px 12px; }
-  .kpi-head { font-size: 11px; }
+  .kpi-head { font-size: 28px; }
   .kpi-val { font-size: 28px; }
 
   /* Panels: single column */
