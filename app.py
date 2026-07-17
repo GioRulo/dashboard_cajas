@@ -174,27 +174,65 @@ def get_connection():
     )
 
 
+_MACHINES_CACHE = {"data": None, "ts": 0.0}
+_MACHINES_CACHE_TTL = 300  # refrescar de BD cada 5 min; usar caché si la BD falla
+_MACHINES_CACHE_LOCK = threading.Lock()
+
+
 def get_machines_from_db():
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT idMaquina, ip, nombre, velocidadMax
-        FROM Administracion.Maquinas
-        WHERE ip IS NOT NULL
-          AND ip != '192.168.250.12'
-          AND tipo = 0
-    """)
-    machines = [
-        {
-            "id": int(row[0]),
-            "ip": row[1],
-            "nombre": row[2],
-            "velocidadMax": float(row[3]) if row[3] is not None else 0.0
-        }
-        for row in cursor.fetchall()
-    ]
-    conn.close()
-    return machines
+    now_ts = time.time()
+    with _MACHINES_CACHE_LOCK:
+        cached = _MACHINES_CACHE["data"]
+        if cached and (now_ts - _MACHINES_CACHE["ts"]) < _MACHINES_CACHE_TTL:
+            return cached
+
+    last_err = None
+    for intento in range(3):
+        try:
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    SELECT idMaquina, ip, nombre, velocidadMax
+                    FROM Administracion.Maquinas
+                    WHERE ip IS NOT NULL
+                      AND ip != '192.168.250.12'
+                      AND tipo = 0
+                """)
+                machines = [
+                    {
+                        "id": int(row[0]),
+                        "ip": row[1],
+                        "nombre": row[2],
+                        "velocidadMax": float(row[3]) if row[3] is not None else 0.0
+                    }
+                    for row in cursor.fetchall()
+                ]
+            finally:
+                conn.close()
+            if machines:
+                with _MACHINES_CACHE_LOCK:
+                    _MACHINES_CACHE["data"] = machines
+                    _MACHINES_CACHE["ts"] = now_ts
+                return machines
+            # Resultado vacío inesperado: preferir la última lista conocida
+            with _MACHINES_CACHE_LOCK:
+                cached = _MACHINES_CACHE["data"]
+            if cached:
+                log.warning("get_machines_from_db: BD regresó lista vacía, usando caché")
+                return cached
+            return machines
+        except Exception as e:
+            last_err = e
+            time.sleep(1.0 * (intento + 1))
+
+    # BD no disponible: usar la última lista conocida aunque esté vencida
+    with _MACHINES_CACHE_LOCK:
+        cached = _MACHINES_CACHE["data"]
+    if cached:
+        log.warning("get_machines_from_db: BD no disponible, usando caché (%s)", last_err)
+        return cached
+    raise last_err
 
 
 
@@ -2746,6 +2784,40 @@ def _require_admin():
 # =========================
 # ROUTES
 # =========================
+
+@app.errorhandler(500)
+def error_500(e):
+    """En vez de pantalla en blanco, mostrar página que reintenta sola cada 5 s."""
+    return (
+        """<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="refresh" content="5">
+  <title>Reconectando…</title>
+  <style>
+    body{background:#0b0f14;color:#e5e7eb;font-family:system-ui,sans-serif;
+         display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
+    .box{text-align:center}
+    .spin{width:48px;height:48px;border:5px solid #263241;border-top-color:#3ea6ff;
+          border-radius:50%;margin:0 auto 20px;animation:r 1s linear infinite}
+    @keyframes r{to{transform:rotate(360deg)}}
+    h1{font-size:1.4rem;margin:0 0 8px}
+    p{color:#94a3b8;margin:0}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="spin"></div>
+    <h1>Reconectando con el servidor…</h1>
+    <p>Se perdió momentáneamente la conexión. Reintentando automáticamente cada 5 segundos.</p>
+  </div>
+</body>
+</html>""",
+        500,
+        {"Retry-After": "5", "Cache-Control": "no-store"},
+    )
+
 
 @app.route("/")
 def index():
