@@ -439,6 +439,35 @@ GROUP BY M.idMaquina, PxM.nombreParo
 ORDER BY M.idMaquina, seg DESC
 """
 
+PAROS_10MIN_SQL = r"""
+WITH TurnoActivo AS (
+    SELECT HT.idTurno, HT.idTM
+    FROM Produccion.HistorialTurnos HT
+    WHERE HT.idMaquina = ? AND HT.fechaFin IS NULL
+),
+ParosRecientes AS (
+    SELECT
+        PxM.nombreParo,
+        CASE
+            WHEN TM.idTM = TA.idTM AND TM.FechaInicio IS NOT NULL
+            THEN DATEDIFF(SECOND, TM.FechaInicio, GETDATE())
+            ELSE DATEDIFF(SECOND, 0, ISNULL(TM.tiempoMuerto, '00:00:00'))
+        END AS seg
+    FROM TurnoActivo TA
+    INNER JOIN Produccion.HistorialCorridas HC ON HC.idHTurno = TA.idTurno
+    INNER JOIN Produccion.TiemposMuertos TM ON TM.idCorrida = HC.idCorrida
+    INNER JOIN Administracion.ParosXMaquina PxM ON TM.idParoXMaquina = PxM.id
+    WHERE TM.FechaInicio >= DATEADD(MINUTE, -10, GETDATE())
+      AND LOWER(PxM.nombreParo) NOT IN ('comida', 'cambio de modelo', 'ajuste')
+)
+SELECT
+    COUNT(*) AS n_paros,
+    ISNULL(SUM(seg), 0) AS seg_perdidos,
+    SUM(CASE WHEN LOWER(nombreParo) = N'produccion' AND seg < 300 THEN 1 ELSE 0 END) AS n_microparos
+FROM ParosRecientes
+WHERE seg > 0
+"""
+
 TARGET_SPEED_SQL = r"""
 WITH TurnoActivo AS (
     SELECT
@@ -1222,6 +1251,27 @@ def fetch_microparos_benchmark_for_machine(machine_id: int):
         conn.close()
 
 
+def fetch_paros_10min(machine_id: int) -> dict:
+    """Devuelve n_paros, seg_perdidos y n_microparos en los últimos 10 minutos."""
+    try:
+        conn = get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(PAROS_10MIN_SQL, (machine_id,))
+            row = cur.fetchone()
+            if row:
+                return {
+                    "n_paros":      int(row[0] or 0),
+                    "seg_perdidos": int(row[1] or 0),
+                    "n_microparos": int(row[2] or 0),
+                }
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    return {"n_paros": 0, "seg_perdidos": 0, "n_microparos": 0}
+
+
 def _percentile(vals, pct):
     """Interpolated percentile for a list of numeric values."""
     s = sorted(v for v in vals if v is not None)
@@ -1837,6 +1887,15 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         "tiempoTmProdP75":     seconds_to_hhmmss(seg_tm_prod_p75),
         "muestrasP75":         muestras_p75,
         "parosDesglose":       desglose_row or [],
+
+        # ── Estabilidad Máquina (últimos 10 min) ──
+        **_compute_estabilidad(
+            mid=machine_id,
+            vel_raw=int(velocidad_piezas_hora),
+            calidad_pct=oee["Calidad"],
+            **fetch_paros_10min(machine_id),
+            ts=time.time(),
+        ),
     }
 
 
@@ -1876,6 +1935,7 @@ def build_mini_from_machine_data(d):
 # VELOCIDAD ROLLING (ventana deslizante 5 min por máquina)
 # =========================
 from collections import deque as _deque
+import math as _math
 
 _VEL_WINDOWS: dict = {}          # mid -> deque[(ts, fab, corrida_id)]
 _VEL_WINDOW_SEC = 300            # 5 minutos
@@ -1908,6 +1968,110 @@ def _rolling_velocity(mid: int, corrida_id: int, fab: float, ts: float) -> int:
 
     vel = (newest_fab - oldest_fab) / dt * 3600
     return max(0, int(round(vel)))
+
+
+# =========================
+# ESTABILIDAD MÁQUINA
+# =========================
+
+_STAB_WIN_SEC = 600              # ventana de 10 minutos
+
+# mid -> deque[(ts, vel_raw)]  — para calcular variación de velocidad
+_VEL_STAB_WIN: dict = {}
+
+# mid -> deque[(ts, score)]    — historial de estabilidad para tendencia
+_STAB_HIST: dict = {}
+
+
+def _vel_variation_score(mid: int, vel_raw: int, ts: float) -> float:
+    """Coeficiente de variación de velocidad en 10 min → score 0-100."""
+    dq = _VEL_STAB_WIN.setdefault(mid, _deque())
+    if vel_raw > 0:
+        dq.append((ts, vel_raw))
+    cutoff = ts - _STAB_WIN_SEC
+    while len(dq) > 1 and dq[0][0] < cutoff:
+        dq.popleft()
+    vals = [v for _, v in dq if v > 0]
+    if len(vals) < 5:
+        return 100.0
+    mean = sum(vals) / len(vals)
+    if mean < 1:
+        return 100.0
+    variance = sum((v - mean) ** 2 for v in vals) / len(vals)
+    cov = _math.sqrt(variance) / mean
+    return round(max(0.0, 100.0 - (cov / 0.20) * 100.0), 1)
+
+
+def _stability_trend(mid: int, score: float, ts: float) -> str:
+    """Registra el score y devuelve 'mejora', 'empeora' o 'estable'."""
+    dq = _STAB_HIST.setdefault(mid, _deque())
+    dq.append((ts, score))
+    cutoff = ts - _STAB_WIN_SEC
+    while len(dq) > 1 and dq[0][0] < cutoff:
+        dq.popleft()
+    if len(dq) < 10:
+        return "estable"
+    pts = list(dq)
+    n = len(pts)
+    half = n // 2
+    avg_old = sum(s for _, s in pts[:half]) / half
+    avg_new = sum(s for _, s in pts[half:]) / (n - half)
+    delta = avg_new - avg_old
+    if delta > 5:
+        return "mejora"
+    if delta < -5:
+        return "empeora"
+    return "estable"
+
+
+def _compute_estabilidad(mid: int, vel_raw: int, calidad_pct: float,
+                         n_paros: int, seg_perdidos: int, n_microparos: int,
+                         ts: float) -> dict:
+    """Calcula el indicador Estabilidad Máquina (0-100) con 5 componentes."""
+    # A (40%): tiempo entre paros — 0 paros=100, 5+ paros=0
+    score_a = max(0.0, 100.0 - n_paros * 20.0)
+
+    # B (25%): minutos perdidos en 10 min — 0=100, 10 min=0
+    min_perdidos = seg_perdidos / 60.0
+    score_b = max(0.0, 100.0 - (min_perdidos / 10.0) * 100.0)
+
+    # C (20%): microparos en 10 min — 0=100, 8+=0
+    score_c = max(0.0, 100.0 - n_microparos * 12.5)
+
+    # D (10%): variación de velocidad (CoV en 10 min)
+    score_d = _vel_variation_score(mid, vel_raw, ts)
+
+    # E (5%): calidad OEE
+    score_e = min(100.0, max(0.0, float(calidad_pct)))
+
+    total = round(
+        0.40 * score_a + 0.25 * score_b + 0.20 * score_c +
+        0.10 * score_d + 0.05 * score_e,
+        1
+    )
+
+    trend = _stability_trend(mid, total, ts)
+
+    if total >= 80:
+        color = "verde"
+    elif total >= 60:
+        color = "amarillo"
+    else:
+        color = "rojo"
+
+    return {
+        "estabilidadScore":      total,
+        "estabilidadColor":      color,
+        "estabilidadTrend":      trend,
+        "estabScoreA":           round(score_a, 1),
+        "estabScoreB":           round(score_b, 1),
+        "estabScoreC":           round(score_c, 1),
+        "estabScoreD":           round(score_d, 1),
+        "estabScoreE":           round(score_e, 1),
+        "estabNParos10m":        n_paros,
+        "estabSegPerdidos10m":   seg_perdidos,
+        "estabMicroparos10m":    n_microparos,
+    }
 
 
 # =========================

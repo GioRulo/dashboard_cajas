@@ -382,8 +382,48 @@
     }
 
 
+    /* Estabilidad Máquina */
+    renderEstabilidad(m);
+
     /* Alertas */
     renderAlertas(buildAlertas(m));
+  }
+
+  function renderEstabilidad(m) {
+    const score = safeNum(m.estabilidadScore);
+    const color = m.estabilidadColor || "rojo";
+    const trend = m.estabilidadTrend || "estable";
+
+    const scoreEl = $("stabScore");
+    if (scoreEl) {
+      scoreEl.textContent = score != null ? score.toFixed(1) : "—";
+      scoreEl.className = "stab-score stab-" + color;
+    }
+    const trendEl = $("stabTrend");
+    if (trendEl) {
+      if (trend === "mejora")   { trendEl.textContent = "▲"; trendEl.className = "stab-trend trend-up"; }
+      else if (trend === "empeora") { trendEl.textContent = "▼"; trendEl.className = "stab-trend trend-down"; }
+      else                          { trendEl.textContent = "→"; trendEl.className = "stab-trend trend-flat"; }
+    }
+
+    function setBar(barId, pctId, val) {
+      const bar = $(barId), pct = $(pctId);
+      if (!bar || !pct) return;
+      const v = safeNum(val) ?? 0;
+      bar.style.width = v.toFixed(0) + "%";
+      bar.className = "stab-bar " + (v >= 80 ? "bar-green" : v >= 60 ? "bar-amber" : "bar-red");
+      pct.textContent = v.toFixed(0);
+    }
+    setBar("stabBarA", "stabPctA", m.estabScoreA);
+    setBar("stabBarB", "stabPctB", m.estabScoreB);
+    setBar("stabBarC", "stabPctC", m.estabScoreC);
+    setBar("stabBarD", "stabPctD", m.estabScoreD);
+    setBar("stabBarE", "stabPctE", m.estabScoreE);
+
+    const np = $("stabNParos"), mp = $("stabMinPerd"), mc = $("stabMicro10");
+    if (np) np.textContent = m.estabNParos10m != null ? m.estabNParos10m : "—";
+    if (mp) mp.textContent = m.estabSegPerdidos10m != null ? Math.round(m.estabSegPerdidos10m / 60) + " min" : "—";
+    if (mc) mc.textContent = m.estabMicroparos10m != null ? m.estabMicroparos10m : "—";
   }
 
   /* ---------- fetch loops ---------- */
