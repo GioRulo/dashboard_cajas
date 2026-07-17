@@ -1997,9 +1997,15 @@ def _vel_variation_score(mid: int, vel_raw: int, ts: float) -> float:
     mean = sum(vals) / len(vals)
     if mean < 1:
         return 100.0
-    variance = sum((v - mean) ** 2 for v in vals) / len(vals)
-    cov = _math.sqrt(variance) / mean
-    return round(max(0.0, 100.0 - (cov / 0.20) * 100.0), 1)
+    # Solo penalizar caídas de velocidad: los aumentos (rampa/aceleración) no
+    # son inestabilidad. Se toman los deltas negativos entre lecturas
+    # consecutivas y se calcula su magnitud RMS relativa al promedio.
+    drops = [vals[i] - vals[i - 1] for i in range(1, len(vals)) if vals[i] < vals[i - 1]]
+    if not drops:
+        return 100.0
+    rms_drop = _math.sqrt(sum(d ** 2 for d in drops) / (len(vals) - 1))
+    cov_down = rms_drop / mean
+    return round(max(0.0, 100.0 - (cov_down / 0.20) * 100.0), 1)
 
 
 def _stability_trend(mid: int, score: float, ts: float) -> str:
@@ -2848,12 +2854,16 @@ def api_debug_estabilidad(machine_id):
     resp = {"machine_id": machine_id, "n_lecturas": len(lecturas), "lecturas": lecturas}
     if len(vals) >= 2:
         mean = sum(vals) / len(vals)
-        var = sum((v - mean) ** 2 for v in vals) / len(vals)
-        std = _math.sqrt(var)
         resp["promedio"] = round(mean, 1)
-        resp["desv_std"] = round(std, 1)
-        resp["cov_pct"] = round(std / mean * 100, 1) if mean else None
-        resp["score"] = round(max(0.0, 100.0 - ((std / mean) / 0.20) * 100.0), 1) if mean else None
+        drops = [vals[i] - vals[i - 1] for i in range(1, len(vals)) if vals[i] < vals[i - 1]]
+        resp["caidas"] = drops
+        if drops and mean >= 1:
+            rms_drop = _math.sqrt(sum(d ** 2 for d in drops) / (len(vals) - 1))
+            resp["rms_caidas"] = round(rms_drop, 1)
+            resp["cov_caidas_pct"] = round(rms_drop / mean * 100, 1)
+            resp["score"] = round(max(0.0, 100.0 - ((rms_drop / mean) / 0.20) * 100.0), 1)
+        else:
+            resp["score"] = 100.0
     return jsonify(resp)
 
 
