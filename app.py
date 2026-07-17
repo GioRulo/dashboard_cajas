@@ -1891,7 +1891,7 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         # ── Estabilidad Máquina (últimos 10 min) ──
         **_compute_estabilidad(
             mid=machine_id,
-            vel_raw=int(velocidad_piezas_hora),
+            vel_raw=int(float(snap_row.get("velocidadMaquina") or 0) * float(snap_row.get("pzaGolpeCorridaActual") or 1)),
             calidad_pct=oee["Calidad"],
             **fetch_paros_10min(machine_id),
             ts=time.time(),
