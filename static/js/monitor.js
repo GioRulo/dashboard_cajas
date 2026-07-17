@@ -319,7 +319,20 @@
       "#f472b6","#fb923c","#60a5fa","#facc15","#94a3b8"
     ];
     const wrap = $("perdidoBarsWrap");
-    const desglose = Array.isArray(m.parosDesglose) ? m.parosDesglose : [];
+    const desgloseRaw = Array.isArray(m.parosDesglose) ? m.parosDesglose : [];
+    const grupos = { "Producción": 0, "Cambios": 0, "Tintas": 0, "Otros": 0 };
+    desgloseRaw.forEach(p => {
+      const n = String(p.nombre || "").toLowerCase();
+      const seg = Number(p.seg) || 0;
+      if (n.includes("cambio de modelo") || n.includes("ajuste")) grupos["Cambios"] += seg;
+      else if (n.includes("tinta")) grupos["Tintas"] += seg;
+      else if (n.includes("producci")) grupos["Producción"] += seg;
+      else grupos["Otros"] += seg;
+    });
+    const desglose = Object.entries(grupos)
+      .filter(([, seg]) => seg > 0)
+      .map(([nombre, seg]) => ({ nombre, seg }))
+      .sort((a, b) => b.seg - a.seg);
     if (desglose.length === 0) {
       wrap.innerHTML = '<div class="perdido-empty">Sin paros registrados</div>';
     } else {
