@@ -2839,6 +2839,24 @@ def api_mini_dashboard():
         })
 
 
+@app.route("/api/debug/estabilidad/<int:machine_id>")
+def api_debug_estabilidad(machine_id):
+    dq = _VEL_STAB_WIN.get(machine_id)
+    lecturas = [{"ts": round(t, 1), "hace_seg": round(time.time() - t, 1), "vel": v}
+                for t, v in list(dq)] if dq else []
+    vals = [r["vel"] for r in lecturas if r["vel"] > 0]
+    resp = {"machine_id": machine_id, "n_lecturas": len(lecturas), "lecturas": lecturas}
+    if len(vals) >= 2:
+        mean = sum(vals) / len(vals)
+        var = sum((v - mean) ** 2 for v in vals) / len(vals)
+        std = _math.sqrt(var)
+        resp["promedio"] = round(mean, 1)
+        resp["desv_std"] = round(std, 1)
+        resp["cov_pct"] = round(std / mean * 100, 1) if mean else None
+        resp["score"] = round(max(0.0, 100.0 - ((std / mean) / 0.20) * 100.0), 1) if mean else None
+    return jsonify(resp)
+
+
 @app.route("/api/status")
 def api_status():
     with CACHE_LOCK:
