@@ -2296,7 +2296,7 @@ def _ai_enabled():
     return str(val).strip().lower() in ("1", "true", "yes", "si")
 
 def ai_loop():
-    MAX_LEN = 320
+    MAX_LEN = 300
 
     import random
 
@@ -2367,15 +2367,19 @@ def ai_loop():
                 system_prompt = (
                     "Eres el supervisor de producción IA de una planta de cajas de cartón corrugado. "
                     "Hablas DIRECTO al operador con recomendaciones concretas y accionables. "
-                    "Tu mensaje SIEMPRE cubre 2 puntos, en este orden: "
-                    "1) VELOCIDAD: dile al operador que debe correr a EXACTAMENTE la 'velocidad recomendada' "
+                    "Tu mensaje SIEMPRE cubre 3 puntos, en este orden: "
+                    "1) ESTABILIDAD: si hay indicadores mal, desglosa al operador los números de CADA "
+                    "indicador malo (paros, minutos perdidos, microparos, velocidad inestable en los "
+                    "últimos 10 min) y recomienda AJUSTAR LA MÁQUINA para evitar más paros; si todos "
+                    "están bien, dile que la máquina está estable y puede SUBIR VELOCIDAD. "
+                    "2) VELOCIDAD: dile al operador que debe correr a EXACTAMENTE la 'velocidad recomendada' "
                     "que te proporciono (calculada para alcanzar la META+5% en el resto de la corrida). "
                     "Usa ese número exacto, no el de la META. "
-                    "2) FRECUENCIA PAROS: compara la corrida ACTUAL vs la ANTERIOR usando el formato "
+                    "3) FRECUENCIA PAROS: compara la corrida ACTUAL vs la ANTERIOR usando el formato "
                     "'1 paro cada N min'; indica si MEJORA (más minutos entre paros = menos paros) "
                     "o EMPEORA (menos minutos entre paros = más paros). "
                     "REGLAS: usa solo los números dados, no inventes datos ni causas; español; "
-                    "1 sola línea tipo ticker; máximo 220 caracteres."
+                    "1 sola línea tipo ticker; máximo 300 caracteres."
                 )
 
                 seed = random.randint(1, 9999)
@@ -2425,6 +2429,43 @@ def ai_loop():
                 _paros_act_str = f"1 paro c/{_mpp_act} min" if _mpp_act else "--"
                 _paros_ant_str = f"1 paro c/{_mpp_ant} min" if _mpp_ant else "--"
 
+                # --- Estabilidad Máquina: desglose precalculado de indicadores malos ---
+                _estab_score = m.get("estabilidadScore")
+                _estab_trend = m.get("estabilidadTrend") or "estable"
+                _estab_issues = []
+                if _estab_score is not None:
+                    _n_paros10 = int(m.get("estabNParos10m") or 0)
+                    _min_perd10 = round((m.get("estabSegPerdidos10m") or 0) / 60.0, 1)
+                    _micro10 = int(m.get("estabMicroparos10m") or 0)
+                    if float(m.get("estabScoreA") or 100) < 80:
+                        _estab_issues.append(
+                            f"TIEMPO ENTRE PAROS mal: {_n_paros10} paros en los últimos 10 min"
+                        )
+                    if float(m.get("estabScoreB") or 100) < 80:
+                        _estab_issues.append(
+                            f"MINUTOS PERDIDOS mal: {_min_perd10} min perdidos en los últimos 10 min"
+                        )
+                    if float(m.get("estabScoreC") or 100) < 80:
+                        _estab_issues.append(
+                            f"MICROPAROS mal: {_micro10} microparos (<5 min) en los últimos 10 min"
+                        )
+                    if float(m.get("estabScoreD") or 100) < 80:
+                        _estab_issues.append(
+                            "VELOCIDAD INESTABLE: caídas repetidas de velocidad en los últimos 10 min"
+                        )
+                if _estab_issues:
+                    _estab_txt = (
+                        f"Estabilidad {_estab_score}/100 (tendencia {_estab_trend}). "
+                        f"Indicadores mal: " + "; ".join(_estab_issues) + ". "
+                        "RECOMENDACIÓN A DAR: ajustar la máquina para evitar más paros."
+                    )
+                else:
+                    _estab_txt = (
+                        f"Estabilidad {_estab_score if _estab_score is not None else '--'}/100 "
+                        f"(tendencia {_estab_trend}). Todos los indicadores bien. "
+                        "RECOMENDACIÓN A DAR: la máquina está estable, puede subir velocidad."
+                    )
+
                 if _inalcanzable:
                     user_prompt = (
                         f"Variante {seed}. Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
@@ -2434,10 +2475,13 @@ def ai_loop():
                         f"FRECUENCIA PAROS — corrida actual: {_paros_act_str}; "
                         f"corrida anterior: {_paros_ant_str}; tendencia: {_tend} "
                         f"(más minutos entre paros = menos paros = mejor). "
+                        f"ESTABILIDAD MÁQUINA — {_estab_txt} "
                         f"Último mensaje mostrado: '{last}'. No lo repitas. "
-                        "Escribe 1 línea tipo ticker: primero indica que debe correr a la máxima velocidad posible (sin citar números); "
+                        "Escribe 1 línea tipo ticker: primero desglosa los indicadores de estabilidad malos con sus números "
+                        "y recomienda ajustar máquina (o di que está estable si todo bien); "
+                        "luego indica que debe correr a la máxima velocidad posible (sin citar números de velocidad); "
                         "luego compara paros en formato '1 paro cada N min' e indica si mejora o empeora. "
-                        "Omite comparación de paros si corrida anterior es '--'. Máximo 220 caracteres."
+                        "Omite comparación de paros si corrida anterior es '--'. Máximo 300 caracteres."
                     )
                 else:
                     user_prompt = (
@@ -2448,10 +2492,13 @@ def ai_loop():
                         f"FRECUENCIA PAROS — corrida actual: {_paros_act_str}; "
                         f"corrida anterior: {_paros_ant_str}; tendencia: {_tend} "
                         f"(más minutos entre paros = menos paros = mejor). "
+                        f"ESTABILIDAD MÁQUINA — {_estab_txt} "
                         f"Último mensaje mostrado: '{last}'. No lo repitas. "
-                        "Escribe 1 línea tipo ticker: dile que debe correr a EXACTAMENTE la velocidad requerida en pzas/hr; "
+                        "Escribe 1 línea tipo ticker: primero desglosa los indicadores de estabilidad malos con sus números "
+                        "y recomienda ajustar máquina (o di que está estable y puede subir velocidad si todo bien); "
+                        "luego dile que debe correr a EXACTAMENTE la velocidad requerida en pzas/hr; "
                         "luego compara paros en formato '1 paro cada N min' e indica si mejora o empeora. "
-                        "Omite comparación de paros si corrida anterior es '--'. Máximo 220 caracteres."
+                        "Omite comparación de paros si corrida anterior es '--'. Máximo 300 caracteres."
                     )
 
                 messages = [
@@ -2475,8 +2522,8 @@ def ai_loop():
 
                 # --- Fallback local SOLO si realmente vino vacío ---
                 if not chosen:
-                    if _vel_req and _vel_req != "--":
-                        vel_txt = f"Corre la máquina a {_vel_req} pzas/hr para alcanzar el objetivo."
+                    if _vel_rec_fmt and _vel_rec_fmt != "--":
+                        vel_txt = f"Corre la máquina a {_vel_rec_fmt} pzas/hr para alcanzar el objetivo."
                     else:
                         vel_txt = "Mantén el ritmo actual: ya cumples la velocidad objetivo."
 
@@ -2492,7 +2539,12 @@ def ai_loop():
                     else:
                         paro_txt = f"Paros/hora actual: {_pph_act} (sin corrida anterior)."
 
-                    chosen = f"{vel_txt} {paro_txt}"
+                    if "Todos los indicadores bien" in _estab_txt:
+                        estab_fb = "Máquina estable, puede subir velocidad. "
+                    else:
+                        estab_fb = "Estabilidad baja: ajusta la máquina para evitar más paros. "
+
+                    chosen = f"{estab_fb}{vel_txt} {paro_txt}"
 
                 # Limpieza: 1 sola línea (conservamos los números)
                 chosen = " ".join(chosen.split()).strip()

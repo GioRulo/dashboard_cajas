@@ -5,11 +5,19 @@ description: What the per-machine AI ticker message must say, and how "corrida a
 
 ## The AI ticker must give operational recommendations (do NOT forbid them)
 The per-machine "IA Supervisor" ticker (ai_loop in app.py) must speak DIRECTLY to
-the operator with two things, in order:
-1. A concrete VELOCITY recommendation (piezas/hora) to reach the target speed —
+the operator with three things, in order:
+1. An ESTABILIDAD MÁQUINA breakdown: each component scoring <80 (paros count,
+   minutos perdidos, microparos, velocidad inestable) with numbers, precomputed
+   in Python; if all good → say machine is stable and can raise speed, else →
+   recommend adjusting the machine.
+2. A concrete VELOCITY recommendation (piezas/hora) to reach the target speed —
    uses the precomputed `velNecesariaFmt` (velocidad requerida).
-2. A PAROS/HORA comparison of the current run vs the PREVIOUS run, citing the
+3. A PAROS/HORA comparison of the current run vs the PREVIOUS run, citing the
    numeric delta and stating MEJORA (fewer stops) or EMPEORA (more stops).
+
+The local fallback (used when the model returns empty) must cover the same three
+points, and the hard length cap (MAX_LEN) must match the limit stated in the
+prompt (both 300 chars) — keep them in lockstep.
 
 **Why:** the content policy flip-flopped. An earlier request had us STRIP a
 deterministic speed clause and forbid all operational/physical instructions
