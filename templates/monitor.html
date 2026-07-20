@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monitor de Producción · Tablero</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=36">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trasline.css') }}?v=37">
   <style>
     html, body { overflow-y: auto !important; height: auto !important; }
     .board { height: auto; min-height: 100vh; overflow: visible; }
@@ -62,6 +62,15 @@
         <div class="hdr-label">VELOCIDAD REAL</div>
         <div class="hdr-big hdr-velreal" id="hdrVelReal">—</div>
         <div class="hdr-mini">piezas/hora</div>
+      </div>
+
+      <div class="hdr-card hdr-stab">
+        <div class="hdr-label">ESTABILIDAD MÁQUINA</div>
+        <div class="hdr-stab-wrap">
+          <div class="stab-score" id="stabScore">—</div>
+          <div class="stab-trend" id="stabTrend"></div>
+        </div>
+        <div class="hdr-mini">/ 100</div>
       </div>
 
       <div class="hdr-right">
@@ -216,53 +225,6 @@
             <div class="setup-check" id="setupCheck">✔</div>
             <div class="setup-delta" id="setupDelta">—</div>
             <div class="setup-delta-sub" id="setupDeltaSub"></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ ESTABILIDAD MÁQUINA ============ -->
-    <section class="stab-row">
-      <div class="stab-panel">
-        <div class="stab-left">
-          <div class="stab-title">ESTABILIDAD MÁQUINA</div>
-          <div class="stab-score-wrap">
-            <div class="stab-score" id="stabScore">—</div>
-            <div class="stab-trend" id="stabTrend"></div>
-          </div>
-          <div class="stab-label-sub">/ 100</div>
-        </div>
-        <div class="stab-components">
-          <div class="stab-comp-row">
-            <div class="stab-comp-name">Tiempo entre paros</div>
-            <div class="stab-bar-wrap"><div class="stab-bar" id="stabBarA"></div></div>
-            <div class="stab-comp-pct" id="stabPctA">—</div>
-            <div class="stab-comp-weight">45%</div>
-          </div>
-          <div class="stab-comp-row">
-            <div class="stab-comp-name">Minutos perdidos 10min</div>
-            <div class="stab-bar-wrap"><div class="stab-bar" id="stabBarB"></div></div>
-            <div class="stab-comp-pct" id="stabPctB">—</div>
-            <div class="stab-comp-weight">25%</div>
-          </div>
-          <div class="stab-comp-row">
-            <div class="stab-comp-name">Microparos 10min</div>
-            <div class="stab-bar-wrap"><div class="stab-bar" id="stabBarC"></div></div>
-            <div class="stab-comp-pct" id="stabPctC">—</div>
-            <div class="stab-comp-weight">20%</div>
-          </div>
-          <div class="stab-comp-row">
-            <div class="stab-comp-name">Variación velocidad</div>
-            <div class="stab-bar-wrap"><div class="stab-bar" id="stabBarD"></div></div>
-            <div class="stab-comp-pct" id="stabPctD">—</div>
-            <div class="stab-comp-weight">10%</div>
-          </div>
-        </div>
-        <div class="stab-right">
-          <div class="stab-detail">
-            <div class="stab-det-row"><span class="stab-det-lbl">Paros (10 min)</span><span class="stab-det-val" id="stabNParos">—</span></div>
-            <div class="stab-det-row"><span class="stab-det-lbl">Min. perdidos</span><span class="stab-det-val" id="stabMinPerd">—</span></div>
-            <div class="stab-det-row"><span class="stab-det-lbl">Microparos</span><span class="stab-det-val" id="stabMicro10">—</span></div>
           </div>
         </div>
       </div>

@@ -396,48 +396,14 @@ html, body {
 }
 .setup-foot b { color: var(--txt); }
 
-/* ============ ESTABILIDAD MÁQUINA ============ */
-.stab-row {
-  flex: 0 0 13vh;
-  min-height: 0;
-  padding: 0 0.4vw 0.4vh;
-}
-.stab-panel {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  background: #0d1520;
-  border: 1px solid #1c3040;
-  border-radius: 0.5vw;
-  height: 100%;
-  overflow: hidden;
-  gap: 0;
-}
-.stab-left {
-  flex: 0 0 14vw;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-right: 1px solid #1c3040;
-  padding: 0.4vh 0.8vw;
-  gap: 0.2vh;
-}
-.stab-title {
-  font-size: 0.6vw;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  color: var(--teal);
-  text-transform: uppercase;
-  text-align: center;
-}
-.stab-score-wrap {
+/* ============ ESTABILIDAD MÁQUINA (header) ============ */
+.hdr-stab-wrap {
   display: flex;
   align-items: baseline;
-  gap: 0.5vw;
+  gap: 0.4vw;
 }
 .stab-score {
-  font-size: 3.2vw;
+  font-size: 1.7vw;
   font-weight: 900;
   line-height: 1;
   transition: color 0.4s;
@@ -452,86 +418,6 @@ html, body {
 .trend-up   { color: var(--green); }
 .trend-down { color: var(--red); }
 .trend-flat { color: var(--dim); }
-.stab-label-sub {
-  font-size: 0.65vw;
-  color: var(--dim);
-}
-.stab-components {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  padding: 0.5vh 0.8vw;
-  gap: 0.15vh;
-}
-.stab-comp-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5vw;
-}
-.stab-comp-name {
-  flex: 0 0 13vw;
-  font-size: 0.65vw;
-  color: var(--dim);
-  white-space: nowrap;
-}
-.stab-bar-wrap {
-  flex: 1;
-  height: 1.1vh;
-  background: #1c2535;
-  border-radius: 0.2vw;
-  overflow: hidden;
-}
-.stab-bar {
-  height: 100%;
-  border-radius: 0.2vw;
-  transition: width 0.5s ease;
-}
-.bar-green { background: var(--green); }
-.bar-amber { background: var(--amber); }
-.bar-red   { background: var(--red); }
-.stab-comp-pct {
-  flex: 0 0 2.5vw;
-  font-size: 0.7vw;
-  font-weight: 700;
-  color: var(--txt);
-  text-align: right;
-}
-.stab-comp-weight {
-  flex: 0 0 2.4vw;
-  font-size: 0.6vw;
-  color: var(--teal);
-  font-weight: 700;
-  text-align: right;
-}
-.stab-right {
-  flex: 0 0 11vw;
-  border-left: 1px solid #1c3040;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.4vh 0.8vw;
-}
-.stab-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5vh;
-  width: 100%;
-}
-.stab-det-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.stab-det-lbl {
-  font-size: 0.63vw;
-  color: var(--dim);
-}
-.stab-det-val {
-  font-size: 0.75vw;
-  font-weight: 700;
-  color: var(--txt);
-}
 
 /* ============ BOTTOM ROW ============ */
 .bottom-row {
