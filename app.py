@@ -367,7 +367,7 @@ OUTER APPLY (
         ISNULL(SUM(q.seg), 0) AS tiempoMicroparosActualSeg
     FROM (
         SELECT CASE WHEN TM.idTM = TA.idTM AND TM.FechaInicio IS NOT NULL
-            THEN DATEDIFF(SECOND, TM.FechaInicio, GETDATE())
+            THEN DATEDIFF(SECOND, TM.FechaInicio, CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Central Standard Time (Mexico)' AS DATETIME))
             ELSE DATEDIFF(SECOND, 0, ISNULL(TM.tiempoMuerto, '00:00:00')) END AS seg
         FROM Produccion.TiemposMuertos TM
         INNER JOIN Administracion.ParosXMaquina PxM
@@ -395,7 +395,7 @@ OUTER APPLY (
         ISNULL(SUM(q3.seg), 0) AS comidaCorridaSeg
     FROM (
         SELECT CASE WHEN TM3.idTM = TA.idTM AND TM3.FechaInicio IS NOT NULL
-            THEN DATEDIFF(SECOND, TM3.FechaInicio, GETDATE())
+            THEN DATEDIFF(SECOND, TM3.FechaInicio, CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Central Standard Time (Mexico)' AS DATETIME))
             ELSE DATEDIFF(SECOND, 0, ISNULL(TM3.tiempoMuerto, '00:00:00')) END AS seg
         FROM Produccion.TiemposMuertos TM3
         INNER JOIN Administracion.ParosXMaquina PxM3 ON TM3.idParoXMaquina = PxM3.id
@@ -481,27 +481,27 @@ PAROS_10MIN_SQL = r"""
 WITH TurnoActivo AS (
     SELECT HT.idTurno, HT.idTM
     FROM Produccion.HistorialTurnos HT
-    WHERE HT.idMaquina = ? AND HT.fechaFin IS NULL
+    WHERE HT.idMaquina = %s AND HT.fechaFin IS NULL
 ),
 ParosRecientes AS (
     SELECT
         PxM.nombreParo,
         CASE
             WHEN TM.idTM = TA.idTM AND TM.FechaInicio IS NOT NULL
-            THEN DATEDIFF(SECOND, TM.FechaInicio, GETDATE())
+            THEN DATEDIFF(SECOND, TM.FechaInicio, CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Central Standard Time (Mexico)' AS DATETIME))
             ELSE DATEDIFF(SECOND, 0, ISNULL(TM.tiempoMuerto, '00:00:00'))
         END AS seg
     FROM TurnoActivo TA
     INNER JOIN Produccion.HistorialCorridas HC ON HC.idHTurno = TA.idTurno
     INNER JOIN Produccion.TiemposMuertos TM ON TM.idCorrida = HC.idCorrida
     INNER JOIN Administracion.ParosXMaquina PxM ON TM.idParoXMaquina = PxM.id
-    WHERE TM.FechaInicio >= DATEADD(MINUTE, -10, GETDATE())
+    WHERE TM.FechaInicio >= DATEADD(MINUTE, -10, CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Central Standard Time (Mexico)' AS DATETIME))
       AND LOWER(PxM.nombreParo) NOT IN ('comida', 'cambio de modelo', 'ajuste')
 )
 SELECT
     COUNT(*) AS n_paros,
     ISNULL(SUM(seg), 0) AS seg_perdidos,
-    SUM(CASE WHEN LOWER(nombreParo) = N'produccion' AND seg < 300 THEN 1 ELSE 0 END) AS n_microparos
+    SUM(CASE WHEN LOWER(nombreParo) LIKE N'producci%%' AND seg < 300 THEN 1 ELSE 0 END) AS n_microparos
 FROM ParosRecientes
 WHERE seg > 0
 """
@@ -1305,8 +1305,8 @@ def fetch_paros_10min(machine_id: int) -> dict:
                 }
         finally:
             conn.close()
-    except Exception:
-        pass
+    except Exception as e:
+        log.warning("fetch_paros_10min(%s) falló: %s", machine_id, e)
     return {"n_paros": 0, "seg_perdidos": 0, "n_microparos": 0}
 
 
@@ -1411,8 +1411,8 @@ def fetch_corrida_duration_sec(corrida_id: int):
         cur.execute(
             "SELECT DATEDIFF(SECOND, fechaInicio, fechaFin) AS duracionSeg "
             "FROM Produccion.HistorialCorridas "
-            "WHERE idCorrida = ?",
-            corrida_id
+            "WHERE idCorrida = %s",
+            (corrida_id,)
         )
         row = cur.fetchone()
         if not row or row[0] is None:
@@ -1444,9 +1444,9 @@ def fetch_corrida_setup_comida_sec(corrida_id: int):
             FROM Produccion.TiemposMuertos tm
             JOIN Administracion.ParosXMaquina pxm ON pxm.id = tm.idParoXMaquina
             JOIN Administracion.Paros p ON p.idParo = pxm.idParo
-            WHERE tm.idCorrida = ?
+            WHERE tm.idCorrida = %s
             """,
-            corrida_id
+            (corrida_id,)
         )
         row = cur.fetchone()
         if not row:
