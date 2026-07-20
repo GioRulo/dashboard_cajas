@@ -6,3 +6,9 @@ id = "zOgiznqKmtHfl5dx3fSxy"
 uri = "file://VELOCIDAD_CALCULO_TEMPORAL.md"
 type = "text"
 title = "Análisis: Cálculo de Velocidad Promedio"
+
+[[outputs]]
+id = "DTdJEyriTCkhaZFNoOt9v"
+uri = "file://docs/Manual_Operadores_Tablero.pdf"
+type = "pdf"
+title = "Manual del Operador — Tablero de Producción"
