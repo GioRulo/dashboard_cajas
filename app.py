@@ -2372,9 +2372,9 @@ def ai_loop():
                     "indicador malo (paros, minutos perdidos, microparos, velocidad inestable en los "
                     "últimos 10 min) y recomienda AJUSTAR LA MÁQUINA para evitar más paros; si todos "
                     "están bien, dile que la máquina está estable y puede SUBIR VELOCIDAD. "
-                    "2) VELOCIDAD: dile al operador que debe correr a EXACTAMENTE la 'velocidad recomendada' "
-                    "que te proporciono (calculada para alcanzar la META+5% en el resto de la corrida). "
-                    "Usa ese número exacto, no el de la META. "
+                    "2) VELOCIDAD: NUNCA dictes una velocidad exacta ni cites números de pzas/hr como orden. "
+                    "Solo sugiere SUBIR, BAJAR o MANTENER velocidad según la 'acción de velocidad' que te doy, "
+                    "y da el comparativo velocidad promedio actual vs META para que el operador vea por qué. "
                     "3) FRECUENCIA PAROS: compara la corrida ACTUAL vs la ANTERIOR usando el formato "
                     "'1 paro cada N min'; indica si MEJORA (más minutos entre paros = menos paros) "
                     "o EMPEORA (menos minutos entre paros = más paros). "
@@ -2395,9 +2395,6 @@ def ai_loop():
                 _pedido    = _ai_int(m.get("cantidadPedido"))
                 _vel_act   = m.get("velocidadPromedioCorrida") or "0"
 
-                _vel_rec_fmt   = "--"
-                _vel_rec_ctx   = "mínimo META+5% (mantén máxima velocidad posible)"
-
                 _inalcanzable = False   # True = meta+5% no es alcanzable en lo restante
 
                 if _meta_raw > 0:
@@ -2412,8 +2409,6 @@ def ai_loop():
                             _vn = int(round(_piezas_falt * 3600.0 / _seg_restante))
                             if _vel_max > 0 and _vn > _vel_max:
                                 _inalcanzable = True
-                            else:
-                                _vel_rec_fmt = f"{_vn:,}"
                         else:
                             _inalcanzable = True
                     else:
@@ -2466,12 +2461,24 @@ def ai_loop():
                         "RECOMENDACIÓN A DAR: la máquina está estable, puede subir velocidad."
                     )
 
+                _vel_act_raw = _ai_int(_vel_act)
+                _vel_comp = (
+                    f"promedio actual {_vel_act} pzas/hr vs META "
+                    f"{f'{_meta_raw:,}' if _meta_raw else '--'} pzas/hr"
+                )
+                if _estab_issues:
+                    _vel_action = "BAJAR velocidad (o mantener) mientras se ajusta la máquina"
+                elif _meta_raw and _vel_act_raw < _meta_raw:
+                    _vel_action = "SUBIR velocidad (va por debajo de la META)"
+                else:
+                    _vel_action = "MANTENER velocidad (ya cumple la META)"
+
                 if _inalcanzable:
                     user_prompt = (
                         f"Variante {seed}. Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
-                        f"VELOCIDAD: la corrida lleva demasiado retraso; la meta ya no es recuperable. "
-                        f"INSTRUCCIÓN OBLIGATORIA: dile al operador que corra a la MÁXIMA VELOCIDAD POSIBLE. "
-                        f"NO menciones ningún número de velocidad (ni pzas/hr ni porcentajes). "
+                        f"VELOCIDAD — {_vel_comp}; la corrida lleva retraso y la meta ya no es recuperable. "
+                        f"Acción de velocidad: {_vel_action}. "
+                        f"NO dictes ninguna velocidad exacta como orden; solo sugiere subir/bajar/mantener. "
                         f"FRECUENCIA PAROS — corrida actual: {_paros_act_str}; "
                         f"corrida anterior: {_paros_ant_str}; tendencia: {_tend} "
                         f"(más minutos entre paros = menos paros = mejor). "
@@ -2479,16 +2486,16 @@ def ai_loop():
                         f"Último mensaje mostrado: '{last}'. No lo repitas. "
                         "Escribe 1 línea tipo ticker: primero desglosa los indicadores de estabilidad malos con sus números "
                         "y recomienda ajustar máquina (o di que está estable si todo bien); "
-                        "luego indica que debe correr a la máxima velocidad posible (sin citar números de velocidad); "
+                        "luego sugiere subir/bajar/mantener velocidad con el comparativo actual vs META; "
                         "luego compara paros en formato '1 paro cada N min' e indica si mejora o empeora. "
                         "Omite comparación de paros si corrida anterior es '--'. Máximo 300 caracteres."
                     )
                 else:
                     user_prompt = (
                         f"Variante {seed}. Máquina: {m.get('nombre')}. Corrida: {m.get('partActual') or 'sin parte'}. "
-                        f"VELOCIDAD — promedio corrida actual: {_vel_act} pzas/hr; "
-                        f"META en pantalla: {f'{_meta_raw:,}' if _meta_raw else '--'} pzas/hr; "
-                        f"velocidad requerida para alcanzar META+5% en lo que resta: {_vel_rec_fmt} pzas/hr. "
+                        f"VELOCIDAD — {_vel_comp}. "
+                        f"Acción de velocidad: {_vel_action}. "
+                        f"NO dictes ninguna velocidad exacta como orden; solo sugiere subir/bajar/mantener. "
                         f"FRECUENCIA PAROS — corrida actual: {_paros_act_str}; "
                         f"corrida anterior: {_paros_ant_str}; tendencia: {_tend} "
                         f"(más minutos entre paros = menos paros = mejor). "
@@ -2496,7 +2503,7 @@ def ai_loop():
                         f"Último mensaje mostrado: '{last}'. No lo repitas. "
                         "Escribe 1 línea tipo ticker: primero desglosa los indicadores de estabilidad malos con sus números "
                         "y recomienda ajustar máquina (o di que está estable y puede subir velocidad si todo bien); "
-                        "luego dile que debe correr a EXACTAMENTE la velocidad requerida en pzas/hr; "
+                        "luego sugiere subir/bajar/mantener velocidad con el comparativo actual vs META; "
                         "luego compara paros en formato '1 paro cada N min' e indica si mejora o empeora. "
                         "Omite comparación de paros si corrida anterior es '--'. Máximo 300 caracteres."
                     )
@@ -2522,10 +2529,12 @@ def ai_loop():
 
                 # --- Fallback local SOLO si realmente vino vacío ---
                 if not chosen:
-                    if _vel_rec_fmt and _vel_rec_fmt != "--":
-                        vel_txt = f"Corre la máquina a {_vel_rec_fmt} pzas/hr para alcanzar el objetivo."
+                    if _estab_issues:
+                        vel_txt = f"Sugerencia: baja o mantén velocidad y ajusta la máquina ({_vel_comp})."
+                    elif _meta_raw and _vel_act_raw < _meta_raw:
+                        vel_txt = f"Sugerencia: sube velocidad, vas por debajo de la META ({_vel_comp})."
                     else:
-                        vel_txt = "Mantén el ritmo actual: ya cumples la velocidad objetivo."
+                        vel_txt = f"Sugerencia: mantén velocidad, ya cumples la META ({_vel_comp})."
 
                     if _pph_ant and _pph_ant > 0:
                         if _pph_delta < 0:

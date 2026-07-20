@@ -10,8 +10,11 @@ the operator with three things, in order:
    minutos perdidos, microparos, velocidad inestable) with numbers, precomputed
    in Python; if all good → say machine is stable and can raise speed, else →
    recommend adjusting the machine.
-2. A concrete VELOCITY recommendation (piezas/hora) to reach the target speed —
-   uses the precomputed `velNecesariaFmt` (velocidad requerida).
+2. A VELOCITY direction only — SUBIR / BAJAR / MANTENER — with the comparativo
+   promedio actual vs META. NEVER dictate an exact speed number as an order
+   (policy changed again 2026-07-20: exact "corre a X pzas/hr" is forbidden;
+   direction is precomputed in Python: estab issues → bajar/mantener + ajustar,
+   actual<META → subir, else mantener).
 3. A PAROS/HORA comparison of the current run vs the PREVIOUS run, citing the
    numeric delta and stating MEJORA (fewer stops) or EMPEORA (more stops).
 
