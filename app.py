@@ -2091,9 +2091,9 @@ def _compute_estabilidad(mid: int, vel_raw: int,
 
     trend = _stability_trend(mid, total, ts)
 
-    if total >= 80:
+    if total >= 97:
         color = "verde"
-    elif total >= 60:
+    elif total >= 90:
         color = "amarillo"
     else:
         color = "rojo"
