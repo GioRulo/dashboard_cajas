@@ -1,9 +1,9 @@
 {
   "db": {
-    "server": "sr-sql-boxconnect-admin-prod.database.windows.net",
-    "database": "db-ipsl-prod",
-    "user": "reportes25",
-    "password": "R3p0rT$@ra"
+    "server": "",
+    "database": "",
+    "user": "",
+    "password": ""
   },
   "ai": {
     "api_key": "",
