@@ -1930,7 +1930,6 @@ def prepare_machine_data(m, now=None, snap_row=None, target_row=None, microbench
         **_compute_estabilidad(
             mid=machine_id,
             vel_raw=int(float(snap_row.get("velocidadMaquina") or 0) * float(snap_row.get("pzaGolpeCorridaActual") or 1)),
-            calidad_pct=oee["Calidad"],
             **fetch_paros_10min(machine_id),
             ts=time.time(),
         ),
@@ -2068,11 +2067,11 @@ def _stability_trend(mid: int, score: float, ts: float) -> str:
     return "estable"
 
 
-def _compute_estabilidad(mid: int, vel_raw: int, calidad_pct: float,
+def _compute_estabilidad(mid: int, vel_raw: int,
                          n_paros: int, seg_perdidos: int, n_microparos: int,
                          ts: float) -> dict:
-    """Calcula el indicador Estabilidad Máquina (0-100) con 5 componentes."""
-    # A (40%): tiempo entre paros — 0 paros=100, 5+ paros=0
+    """Calcula el indicador Estabilidad Máquina (0-100) con 4 componentes."""
+    # A (45%): tiempo entre paros — 0 paros=100, 5+ paros=0
     score_a = max(0.0, 100.0 - n_paros * 20.0)
 
     # B (25%): minutos perdidos en 10 min — 0=100, 10 min=0
@@ -2082,15 +2081,11 @@ def _compute_estabilidad(mid: int, vel_raw: int, calidad_pct: float,
     # C (20%): microparos en 10 min — 0=100, 8+=0
     score_c = max(0.0, 100.0 - n_microparos * 12.5)
 
-    # D (10%): variación de velocidad (CoV en 10 min)
+    # D (10%): variación de velocidad (solo caídas, en 10 min)
     score_d = _vel_variation_score(mid, vel_raw, ts)
 
-    # E (5%): calidad OEE
-    score_e = min(100.0, max(0.0, float(calidad_pct)))
-
     total = round(
-        0.40 * score_a + 0.25 * score_b + 0.20 * score_c +
-        0.10 * score_d + 0.05 * score_e,
+        0.45 * score_a + 0.25 * score_b + 0.20 * score_c + 0.10 * score_d,
         1
     )
 
@@ -2111,7 +2106,6 @@ def _compute_estabilidad(mid: int, vel_raw: int, calidad_pct: float,
         "estabScoreB":           round(score_b, 1),
         "estabScoreC":           round(score_c, 1),
         "estabScoreD":           round(score_d, 1),
-        "estabScoreE":           round(score_e, 1),
         "estabNParos10m":        n_paros,
         "estabSegPerdidos10m":   seg_perdidos,
         "estabMicroparos10m":    n_microparos,

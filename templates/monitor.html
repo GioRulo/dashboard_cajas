@@ -237,7 +237,7 @@
             <div class="stab-comp-name">Tiempo entre paros</div>
             <div class="stab-bar-wrap"><div class="stab-bar" id="stabBarA"></div></div>
             <div class="stab-comp-pct" id="stabPctA">—</div>
-            <div class="stab-comp-weight">40%</div>
+            <div class="stab-comp-weight">45%</div>
           </div>
           <div class="stab-comp-row">
             <div class="stab-comp-name">Minutos perdidos 10min</div>
@@ -256,12 +256,6 @@
             <div class="stab-bar-wrap"><div class="stab-bar" id="stabBarD"></div></div>
             <div class="stab-comp-pct" id="stabPctD">—</div>
             <div class="stab-comp-weight">10%</div>
-          </div>
-          <div class="stab-comp-row">
-            <div class="stab-comp-name">Calidad</div>
-            <div class="stab-bar-wrap"><div class="stab-bar" id="stabBarE"></div></div>
-            <div class="stab-comp-pct" id="stabPctE">—</div>
-            <div class="stab-comp-weight">5%</div>
           </div>
         </div>
         <div class="stab-right">
@@ -291,6 +285,6 @@
     window.MACHINES = {{ machines | tojson }};
     window.AI_ENABLED = {{ 'true' if ai_enabled else 'false' }};
   </script>
-  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=25"></script>
+  <script src="{{ url_for('static', filename='js/monitor.js') }}?v=26"></script>
 </body>
 </html>

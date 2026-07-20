@@ -431,7 +431,6 @@
     setBar("stabBarB", "stabPctB", m.estabScoreB);
     setBar("stabBarC", "stabPctC", m.estabScoreC);
     setBar("stabBarD", "stabPctD", m.estabScoreD);
-    setBar("stabBarE", "stabPctE", m.estabScoreE);
 
     const np = $("stabNParos"), mp = $("stabMinPerd"), mc = $("stabMicro10");
     if (np) np.textContent = m.estabNParos10m != null ? m.estabNParos10m : "—";
