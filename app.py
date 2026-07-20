@@ -3424,6 +3424,8 @@ def config_save_settings():
         current = raw.get(section, {})
         incoming = data.get(section, {})
         for f in fields:
+            if f not in incoming:
+                continue
             v = incoming.get(f, "")
             if v != _MASKED:
                 current[f] = v
